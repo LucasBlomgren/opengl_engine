@@ -17,7 +17,7 @@ enum class BodyType {
 enum class ShapeType {
    BOX,
    SPHERE,
-   CONVEX_HULL,
+   HULL,
    MESH
 };
 

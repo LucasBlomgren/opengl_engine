@@ -111,6 +111,19 @@ std::pair<float, float> SAT::projectVertices(
    return std::make_pair(min, max);
 }
 
+
+// #TODO: Test cached axis first
+// 1. Should update result.depth, result.feature, separation etc. since won't be tested again
+// 2. If overlapping continue to other axes and skip cached axis with index comparisions
+// 
+//struct SATCache {
+//   AxisType type = AxisType::None;
+//
+//   uint32_t faceIndex = 0;
+//   uint32_t edgeIndexA = 0;
+//   uint32_t edgeIndexB = 0;
+//};
+
 bool SAT::intersectPolygons(
    std::span<const glm::vec3> vertsA,
    std::span<const glm::vec3> vertsB,

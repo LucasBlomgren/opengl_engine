@@ -29,6 +29,11 @@
 
 #define FUNC_NAME __FUNCTION__
 
+// overload operator<< for glm::vec3 
+inline std::ostream& operator<<(std::ostream& os, const glm::vec3& v) {
+   os << "(" << v.x << ", " << v.y << ", " << v.z << ")";
+   return os;
+}
 
 namespace glcount {
 inline std::atomic<int> vaos{ 0 }, vbos{ 0 }, ebos{ 0 }, ibos{ 0 };

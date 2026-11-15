@@ -297,6 +297,7 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Dev|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="src\physics\collider\shapes\hull.cpp" />
     <ClCompile Include="src\physics\collider\shapes\mesh_shape.cpp" />
     <ClCompile Include="src\physics\engine\cmd\buffer.cpp" />
     <ClCompile Include="src\physics\engine\cmd\processor.cpp" />
@@ -327,7 +328,7 @@
     <ClInclude Include="src\physics\collider\collider_ref.h" />
     <ClInclude Include="src\physics\collider\compound_collider.h" />
     <ClInclude Include="src\physics\collider\geometry\mesh_geometry.h" />
-    <ClInclude Include="src\physics\collider\shapes\convex_hull.h" />
+    <ClInclude Include="src\physics\collider\shapes\hull.h" />
     <ClInclude Include="src\physics\collider\shapes\mesh_shape.h" />
     <ClInclude Include="src\physics\sleep\sleep_state.h" />
     <ClInclude Include="src\physics\engine\cmd\buffer.h" />
@@ -376,6 +377,7 @@
     <ClInclude Include="src\engine\opengl_init.h" />
     <ClInclude Include="src\engine\input.h" />
     <ClInclude Include="src\engine\input_manager.h" />
+    <ClInclude Include="src\physics\storage\internal_handles.h" />
     <ClInclude Include="src\physics\storage\slot_map.h" />
     <ClInclude Include="src\core\timer.h" />
     <ClInclude Include="src\editor\editor_main.h" />

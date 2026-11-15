@@ -455,7 +455,7 @@ void CollisionManifold::selectOOBBCollisionRefFaceAndNormal(
    const Box& box = std::get<Box>(collider->shape);
 
    // rotate the contact normal into the box's local space
-   glm::vec3 rotated = transformCache.getInvModelMatrix(collider->worldPose) * glm::vec4(normal, 0.0f);
+   const glm::vec3& rotated = transformCache.getInvModelMatrix(collider->worldPose) * glm::vec4(normal, 0.0f);
    glm::vec3 absN = glm::abs(rotated);
 
    // choose the face whose normal is most aligned with 
@@ -463,20 +463,23 @@ void CollisionManifold::selectOOBBCollisionRefFaceAndNormal(
    std::array<glm::vec3, 4> localFace;
 
    if (absN.x >= absN.y && absN.x >= absN.z) {
-      localFace = (rotated.x > 0) ? box.getLocalFace(FaceId::MaxX)
+      localFace = (rotated.x > 0) 
+         ? box.getLocalFace(FaceId::MaxX)
          : box.getLocalFace(FaceId::MinX);
    }
    else if (absN.y >= absN.x && absN.y >= absN.z) {
-      localFace = (rotated.y > 0) ? box.getLocalFace(FaceId::MaxY)
+      localFace = (rotated.y > 0) 
+         ? box.getLocalFace(FaceId::MaxY)
          : box.getLocalFace(FaceId::MinY);
    }
    else {
-      localFace = (rotated.z > 0) ? box.getLocalFace(FaceId::MaxZ)
+      localFace = (rotated.z > 0) 
+         ? box.getLocalFace(FaceId::MaxZ)
          : box.getLocalFace(FaceId::MinZ);
    }
 
    // transform the four local face vertices to world space 
-   // using the box's model matrix (which includes rotation and scale)
+   // using the box's model matrix 
    glm::mat3 M3 = glm::mat3(transformCache.getModelMatrix(collider->worldPose));
    glm::vec3 T3 = glm::vec3(transformCache.getModelMatrix(collider->worldPose)[3]);
 

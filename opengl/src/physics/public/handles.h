@@ -26,20 +26,20 @@ struct HandleT {
 };
 
 struct BodyTag;
-struct MotionStateTag;
-struct SleepStateTag;
 struct ColliderTag;
 struct CompoundTag;
 struct MeshTag;
 struct HullTag;
+struct MotionStateTag;
+struct SleepStateTag;
 
 using BodyHandle = HandleT<BodyTag>;
-using MotionStateHandle = HandleT<MotionStateTag>;
-using SleepStateHandle = HandleT<SleepStateTag>;
 using ColliderHandle = HandleT<ColliderTag>;
 using CompoundHandle = HandleT<CompoundTag>;
 using MeshHandle = HandleT<MeshTag>;
-using HullHandle = HandleT<HullTag>;
+using HullGeometryHandle = HandleT<HullTag>;
+using MotionStateHandle = HandleT<MotionStateTag>;
+using SleepStateHandle = HandleT<SleepStateTag>;
 
 } // namespace physics
 

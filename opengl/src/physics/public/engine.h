@@ -66,8 +66,8 @@ public:
    bool destroyMesh(MeshHandle mesh);
 
    [[nodiscard]]
-   HullHandle uploadConvexHull(const std::string& id, const MeshGeometryDesc& hull);
-   bool destroyConvexHull(HullHandle hull);
+   HullGeometryHandle uploadConvexHull(const std::string& id, const MeshGeometryDesc& hull);
+   bool destroyConvexHull(HullGeometryHandle hull);
 
    [[nodiscard]] 
    BodyHandle createRigidBody(const BodyDesc& desc);

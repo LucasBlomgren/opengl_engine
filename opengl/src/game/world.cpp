@@ -300,7 +300,7 @@ GameObjectHandle World::createGameObject(
          gameObject->parts.push_back(part);
          continue;
       }
-      else if (partDesc.ShapeType == physics::ShapeType::CONVEX_HULL) {
+      else if (partDesc.ShapeType == physics::ShapeType::HULL) {
          gameObject->parts.push_back(part);
          continue;
       }

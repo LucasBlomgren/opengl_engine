@@ -131,11 +131,11 @@ bool Engine::destroyMesh(MeshHandle meshHandle)
 //=========================================
 // ConvexHull upload and destruction
 //=========================================
-HullHandle Engine::uploadConvexHull(
+HullGeometryHandle Engine::uploadConvexHull(
    const std::string& id,
    const MeshGeometryDesc& desc)
 {
-   std::unordered_map<std::string, HullHandle>& registry =
+   std::unordered_map<std::string, HullGeometryHandle>& registry =
       physicsStorage.getHullRegistry();
 
    if (auto search = registry.find(id); search != registry.end()) {
@@ -159,7 +159,7 @@ HullHandle Engine::uploadConvexHull(
       }
    }
 
-   HullHandle handle = physicsStorage.reserveHullHandle();
+   HullGeometryHandle handle = physicsStorage.reserveHullHandle();
    registry.emplace(id, handle);
 
    std::vector<MeshFace> faces;
@@ -172,7 +172,7 @@ HullHandle Engine::uploadConvexHull(
       // #TODO: MeshGeometry: also upload face normals
    }
 
-   Hull hull(
+   HullGeometry geometry(
       desc.vertices,
       faces,
       desc.faceIndices
@@ -182,13 +182,13 @@ HullHandle Engine::uploadConvexHull(
 
    commandBuffer.recordHullCreate(
       handle,
-      std::move(hull)
+      std::move(geometry)
    );
 
    return handle;
 }
 
-bool Engine::destroyConvexHull(HullHandle hull)
+bool Engine::destroyConvexHull(HullGeometryHandle hull)
 {
    if (!physicsStorage.tryGetHull(hull)) {
       std::cout << "Mesh handle is not alive" << std::endl;
@@ -244,9 +244,10 @@ ColliderHandle Engine::createCollider(
          collider.type = ShapeType::MESH;
          collider.shape = shapeDesc;
       }
-      else if constexpr (std::is_same_v<ShapeDescType, HullHandle>) {
-         collider.type = ShapeType::CONVEX_HULL;
-         collider.shape = shapeDesc;
+      else if constexpr (std::is_same_v<ShapeDescType, HullGeometryHandle>) {
+         collider.type = ShapeType::HULL;
+         const HullGeometry& geometry = physicsStorage.getHull(shapeDesc);
+         collider.shape = Hull(shapeDesc);
       }
       else {
          validShape = false;

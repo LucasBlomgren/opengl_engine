@@ -68,10 +68,23 @@ Contact* NarrowphaseManager::createManifold(
          return collisionManifold->boxSphere(
             contact, *contactCache, *geometry);
 
+      //case ShapePairKind::BoxHull:
+         //return collisionManifold->boxHull(
+         //   contact, *contactCache, *geometry);
+
       case ShapePairKind::SphereSphere:
          return collisionManifold->sphereSphere(
             contact, *contactCache, *geometry);
+
+      //case ShapePairKind::SphereHull:
+         //return collisionManifold->sphereHull(
+         //   contact, *contactCache, *geometry);
+
+      //case ShapePairKind::HullHull:
+         //return collisionManifold->hullHull(
+         //   contact, *contactCache, *geometry);
       }
+
    }
    // Mesh shapes involved
    else if (std::vector<SAT::Result>* geometry = 
@@ -79,16 +92,20 @@ Contact* NarrowphaseManager::createManifold(
    {
       //switch (hit.pair.shapePair) {
       //case ShapePairKind::BoxMesh:
-      //   return collisionManifold->boxMesh(
-      //      contact, *contactCache, *geometry);
+         //return collisionManifold->boxMesh(
+         //   contact, *contactCache, *geometry);
 
       //case ShapePairKind::SphereMesh:
-      //   return collisionManifold->sphereMesh (
-      //      contact, *contactCache, *geometry);
+         //return collisionManifold->sphereMesh (
+         //   contact, *contactCache, *geometry);
+
+      //case ShapePairKind::HullMesh:
+         //return collisionManifold->hullMesh (
+         //   contact, *contactCache, *geometry);
 
       //case ShapePairKind::MeshMesh:
-      //   return collisionManifold->meshMesh(
-      //      contact, *contactCache, *geometry);
+         //return collisionManifold->meshMesh(
+         //   contact, *contactCache, *geometry);
       //}
    }
 

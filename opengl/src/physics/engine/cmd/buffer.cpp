@@ -3,7 +3,7 @@
 #include "physics/engine/cmd/buffer.h"
 #include "physics/collider/body_collider_utils.h"
 
-#include "physics/collider/shapes/convex_hull.h"
+#include "physics/collider/shapes/hull.h"
 #include "physics/collider/shapes/mesh_shape.h"
 
 #include <algorithm>
@@ -83,8 +83,8 @@ Buffer::Batch Buffer::take() {
 // Lifecycle create
 //=========================================
 void Buffer::recordHullCreate(
-   HullHandle hull,
-   Hull&& hullShape) {
+   HullGeometryHandle hull,
+   HullGeometry&& hullShape) {
    hullCreates.insert_or_assign(hull, std::move(hullShape));
 }
 
@@ -110,7 +110,7 @@ void Buffer::recordColliderCreate(
 // Lifecycle destroy
 //=========================================
 bool Buffer::recordHullDestroy(
-   HullHandle hull,
+   HullGeometryHandle hull,
    PhysicsStorage& physicsStorage)
 {
    if (hullCreates.contains(hull)) {

@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "collider.h"
 
-#include "shapes/convex_hull.h"
+#include "shapes/hull.h"
 #include "shapes/mesh_shape.h"
 
 namespace physics::internal {
@@ -33,6 +33,9 @@ void Collider::updateShape() {
       }
       else if constexpr (std::is_same_v<ShapeType, Sphere>) {
          colliderShape.update(worldPose);
+      }
+      else if constexpr (std::is_same_v<ShapeType, Hull>) {
+         colliderShape.worldCache.markDirty();
       }
       }, shape);
 }

@@ -20,9 +20,13 @@ struct Contact;
 enum class ShapePairKind {
    BoxBox,
    BoxSphere,
+   BoxHull,
    BoxMesh,
    SphereSphere,
+   SphereHull,
    SphereMesh,
+   HullMesh,
+   HullHull,
    MeshMesh
 };
 

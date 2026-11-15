@@ -8,70 +8,73 @@
 namespace physics::internal {
 
 namespace {
-
 std::optional<ShapePairKind> classifyShapePair(
    const Collider& colliderA,
    const Collider& colliderB)
 {
-   const bool boxBox =
-      colliderA.type == ShapeType::BOX &&
-      colliderB.type == ShapeType::BOX;
-
-   if (boxBox) {
+   if (colliderA.type == ShapeType::BOX &&
+      colliderB.type == ShapeType::BOX) {
       return ShapePairKind::BoxBox;
    }
 
-   const bool boxSphere =
-      (colliderA.type == ShapeType::BOX &&
-         colliderB.type == ShapeType::SPHERE) ||
+   if ((colliderA.type == ShapeType::BOX &&
+      colliderB.type == ShapeType::SPHERE) ||
       (colliderA.type == ShapeType::SPHERE &&
-         colliderB.type == ShapeType::BOX);
-
-   if (boxSphere) {
+      colliderB.type == ShapeType::BOX)) {
       return ShapePairKind::BoxSphere;
    }
 
-   const bool sphereSphere =
-      colliderA.type == ShapeType::SPHERE &&
-      colliderB.type == ShapeType::SPHERE;
-
-   if (sphereSphere) {
-      return ShapePairKind::SphereSphere;
+   if ((colliderA.type == ShapeType::BOX &&
+      colliderB.type == ShapeType::HULL) ||
+      (colliderA.type == ShapeType::HULL &&
+      colliderB.type == ShapeType::BOX)) {
+      return ShapePairKind::BoxHull;
    }
 
-   const bool boxMesh =
-      (colliderA.type == ShapeType::BOX &&
-         colliderB.type == ShapeType::MESH) ||
+   if ((colliderA.type == ShapeType::BOX &&
+      colliderB.type == ShapeType::MESH) ||
       (colliderA.type == ShapeType::MESH &&
-         colliderB.type == ShapeType::BOX);
-
-   if (boxMesh) {
+      colliderB.type == ShapeType::BOX)) {
       return ShapePairKind::BoxMesh;
    }
 
-   const bool sphereMesh =
-      (colliderA.type == ShapeType::SPHERE &&
-         colliderB.type == ShapeType::MESH) ||
-      (colliderA.type == ShapeType::MESH &&
-         colliderB.type == ShapeType::SPHERE);
-
-   if (sphereMesh) {
-      return ShapePairKind::SphereMesh;
+   if (colliderA.type == ShapeType::SPHERE &&
+      colliderB.type == ShapeType::SPHERE) {
+      return ShapePairKind::SphereSphere;
    }
 
-   const bool meshMesh =
-      (colliderA.type == ShapeType::MESH &&
-         colliderB.type == ShapeType::MESH);
+   if ((colliderA.type == ShapeType::SPHERE &&
+      colliderB.type == ShapeType::HULL) ||
+      (colliderA.type == ShapeType::HULL &&
+      colliderB.type == ShapeType::SPHERE)) {
+      return ShapePairKind::SphereHull;
+   }
 
-   if (meshMesh) {
+   if ((colliderA.type == ShapeType::SPHERE &&
+      colliderB.type == ShapeType::MESH) ||
+      (colliderA.type == ShapeType::MESH &&
+      colliderB.type == ShapeType::SPHERE)) {
+      return ShapePairKind::SphereMesh; 
+   }
+
+   if (colliderA.type == ShapeType::HULL &&
+      colliderB.type == ShapeType::MESH) {
+      return ShapePairKind::HullMesh;
+   }
+
+   if (colliderA.type == ShapeType::HULL &&
+      colliderB.type == ShapeType::HULL) {
+      return ShapePairKind::HullHull;
+   }
+
+   if (colliderA.type == ShapeType::MESH &&
+      colliderB.type == ShapeType::MESH) {
       return ShapePairKind::MeshMesh;
    }
 
    return std::nullopt;
 }
-
 }
-
 
 //=======================================================
 //              Initialization
@@ -82,7 +85,7 @@ void NarrowphaseManager::init(
    std::vector<DebugSpeculativeContact>* debugSpeculativeContacts,
    std::unordered_map<size_t, Contact>* contactCache)
 {
-   this->physicsStorage = storage;
+   this->storage = storage;
    this->collisionManifold = collisionManifold;
    this->debugSpeculativeContacts = debugSpeculativeContacts;
    this->contactCache = contactCache;
@@ -139,25 +142,25 @@ void NarrowphaseManager::processDynamicPair(
    const DynamicPair& pair,
    ContactBatch& batch)
 {
-   RigidBody& bodyA = physicsStorage->getBody(pair.bodyA);
-   RigidBody& bodyB = physicsStorage->getBody(pair.bodyB);
+   RigidBody& bodyA = storage->getBody(pair.bodyA);
+   RigidBody& bodyB = storage->getBody(pair.bodyB);
 
    forEachBodyCollider(
-      *physicsStorage,
+      *storage,
       bodyA.colliderRef,
       [&](ColliderHandle colA)
       {
-         Collider& colliderA = physicsStorage->getCollider(colA);
+         Collider& colliderA = storage->getCollider(colA);
 
          if (!colliderA.enabled)
             return;
 
          forEachBodyCollider(
-            *physicsStorage,
+            *storage,
             bodyB.colliderRef,
             [&](ColliderHandle colB)
             {
-               Collider& colliderB = physicsStorage->getCollider(colB);
+               Collider& colliderB = storage->getCollider(colB);
 
                if (!colliderB.enabled)
                   return;
@@ -189,12 +192,20 @@ void NarrowphaseManager::processDynamicPair(
                   hit = tryBoxBox(std::move(resolved)); break;
                case ShapePairKind::BoxSphere:
                   hit = tryBoxSphere(std::move(resolved)); break;
-               case ShapePairKind::SphereSphere:
-                  hit = trySphereSphere(std::move(resolved)); break;
+               case ShapePairKind::BoxHull:
+                  hit = tryBoxHull(std::move(resolved)); break;
                case ShapePairKind::BoxMesh:
                   hit = tryBoxMesh(std::move(resolved)); break;
+               case ShapePairKind::SphereSphere:
+                  hit = trySphereSphere(std::move(resolved)); break;
+               case ShapePairKind::SphereHull:
+                  hit = trySphereHull(std::move(resolved)); break;
                case ShapePairKind::SphereMesh:
                   hit = trySphereMesh(std::move(resolved)); break;
+               case ShapePairKind::HullHull:
+                  hit = tryHullHull(std::move(resolved)); break;
+               case ShapePairKind::HullMesh:
+                  hit = tryHullMesh(std::move(resolved)); break;
                case ShapePairKind::MeshMesh:
                   hit = tryMeshMesh(std::move(resolved)); break;
                }
@@ -222,8 +233,8 @@ void NarrowphaseManager::processSpeculativePair(
    const SweepFrame& sweepFrame,
    float dt)
 {
-   RigidBody& bodyA = physicsStorage->getBody(pair.bodyA);
-   RigidBody& bodyB = physicsStorage->getBody(pair.bodyB);
+   RigidBody& bodyA = storage->getBody(pair.bodyA);
+   RigidBody& bodyB = storage->getBody(pair.bodyB);
 
    if (bodyA.type == BodyType::Kinematic &&
       bodyB.type == BodyType::Kinematic)
@@ -246,11 +257,11 @@ void NarrowphaseManager::processSpeculativePair(
    // även för inaktiva colliders, blir indexeringen fel när en collider är disabled.
 
    forEachBodyCollider(
-      *physicsStorage,
+      *storage,
       bodyA.colliderRef,
       [&](ColliderHandle colA)
       {
-         Collider& colliderA = physicsStorage->getCollider(colA);
+         Collider& colliderA = storage->getCollider(colA);
 
          if (!colliderA.enabled)
             return;
@@ -266,11 +277,11 @@ void NarrowphaseManager::processSpeculativePair(
          int childIdxB = 0;
 
          forEachBodyCollider(
-            *physicsStorage,
+            *storage,
             bodyB.colliderRef,
             [&](ColliderHandle colB)
             {
-               Collider& colliderB = physicsStorage->getCollider(colB);
+               Collider& colliderB = storage->getCollider(colB);
 
                if (!colliderB.enabled)
                   return;
@@ -334,14 +345,14 @@ void NarrowphaseManager::processTerrainPair(
    const TerrainPair& pair,
    ContactBatch& batch)
 {
-   RigidBody& body = physicsStorage->getBody(pair.body);
+   RigidBody& body = storage->getBody(pair.body);
 
    if (body.type == BodyType::Kinematic && !body.reportContacts)
       return;
 
    if (body.type == BodyType::Dynamic) {
       SleepState& sleepState =
-         physicsStorage->getSleepState(body.sleepStateHandle);
+         storage->getSleepState(body.sleepStateHandle);
 
       if (sleepState.isAsleep())
          return;
@@ -350,12 +361,12 @@ void NarrowphaseManager::processTerrainPair(
    const bool isCompound = body.colliderRef.isCompound();
 
    forEachBodyCollider(
-      *physicsStorage,
+      *storage,
       body.colliderRef,
       [&](ColliderHandle colliderH)
       {
          Collider& collider =
-            physicsStorage->getCollider(colliderH);
+            storage->getCollider(colliderH);
 
          if (!collider.enabled)
             return;
@@ -406,7 +417,7 @@ void NarrowphaseManager::processSpeculativeTerrainPair(
    const SweepFrame& sweepFrame,
    float dt)
 {
-   RigidBody& body = physicsStorage->getBody(pair.body);
+   RigidBody& body = storage->getBody(pair.body);
 
    if (body.type == BodyType::Kinematic)
       return;
@@ -420,12 +431,12 @@ void NarrowphaseManager::processSpeculativeTerrainPair(
    // även för inaktiva colliders, blir indexeringen fel när en collider är disabled.
 
    forEachBodyCollider(
-      *physicsStorage,
+      *storage,
       body.colliderRef,
       [&](ColliderHandle colliderH)
       {
          Collider& collider =
-            physicsStorage->getCollider(colliderH);
+            storage->getCollider(colliderH);
 
          if (!collider.enabled)
             return;

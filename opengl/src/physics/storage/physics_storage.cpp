@@ -10,10 +10,10 @@ using CompH = CompoundHandle;
 using MotionH = MotionStateHandle;
 using SleepH = SleepStateHandle;
 using MeshH = MeshHandle;
-using HullH = HullHandle;
+using HullH = HullGeometryHandle;
 
 using MeshMap = SlotMap<MeshShape, MeshHandle>;
-using HullMap = SlotMap<Hull, HullHandle>;
+using HullMap = SlotMap<HullGeometry, HullGeometryHandle>;
 using BodyMap = SlotMap<RigidBody, BodyHandle>;
 using MotionMap = SlotMap<MotionState, MotionStateHandle>;
 using SleepMap = SlotMap<SleepState, SleepStateHandle>;
@@ -46,9 +46,9 @@ void PS::clear() {
 //===========================================
 // Get data by handle
 //===========================================
-Hull& PS::getHull(HullH h) { return hulls.get(h); }
-Hull* PS::tryGetHull(HullH h, SourceLoc c) { return hulls.try_get(h, c); }
-const Hull* PS::tryGetHull(HullH h, SourceLoc c) const { return hulls.try_get(h, c); }
+HullGeometry& PS::getHull(HullH h) { return hulls.get(h); }
+HullGeometry* PS::tryGetHull(HullH h, SourceLoc c) { return hulls.try_get(h, c); }
+const HullGeometry* PS::tryGetHull(HullH h, SourceLoc c) const { return hulls.try_get(h, c); }
 
 MeshShape& PS::getMesh(MeshH h) { return meshes.get(h); }
 MeshShape* PS::tryGetMesh(MeshH h, SourceLoc c) { return meshes.try_get(h, c); }
@@ -120,7 +120,7 @@ BodyHandle PS::reserveBodyHandle() { return bodies.reserve(); }
 ColliderHandle PS::reserveColliderHandle() { return colliders.reserve(); }
 CompoundHandle PS::reserveCompoundHandle() { return compounds.reserve(); }
 MeshHandle PS::reserveMeshHandle() { return meshes.reserve(); }
-HullHandle PS::reserveHullHandle() { return hulls.reserve(); }
+HullGeometryHandle PS::reserveHullHandle() { return hulls.reserve(); }
 
 void PS::releaseBodyReservation(BodyH h) { bodies.release_reserved(h); }
 void PS::releaseColliderReservation(ColH h) { colliders.release_reserved(h); }
@@ -131,7 +131,7 @@ void PS::releaseHullReservation(HullH h) { hulls.release_reserved(h); }
 //===========================================
 // Creation
 //===========================================
-Hull* PS::commitHull(HullHandle h, Hull&& m) {
+HullGeometry* PS::commitHull(HullGeometryHandle h, HullGeometry&& m) {
    return hulls.create_reserved(h, std::move(m));
 }
 MeshShape* PS::commitMesh(MeshHandle h, MeshShape&& m) {

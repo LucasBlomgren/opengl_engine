@@ -6,6 +6,7 @@
 #include "aabb.h"
 #include "shapes/box.h"
 #include "shapes/sphere.h"
+#include "shapes/hull.h"
 #include "collider_transform_cache.h"
 #include "physics/public/handles.h"
 #include "physics/public/physics_types.h"
@@ -15,7 +16,7 @@ namespace physics::internal {
 using ColliderShape = std::variant<
    Box,
    Sphere,
-   HullHandle,
+   Hull,
    MeshHandle
 >;
 

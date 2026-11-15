@@ -12,7 +12,7 @@
 #include "physics/collider/collider.h"
 #include "physics/collider/compound_collider.h"
 #include "physics/collider/shapes/mesh_shape.h"
-#include "physics/collider/shapes/convex_hull.h"
+#include "physics/collider/shapes/hull.h"
 #include "physics/collider/collider_ref.h"
 
 namespace physics::internal {
@@ -57,6 +57,9 @@ public:
       }
    }
 
+   template<typename Tag>
+   constexpr auto poolMember(HandleT<Tag>);
+
    //===========================================
    // Reservation
    //===========================================
@@ -64,19 +67,19 @@ public:
    ColliderHandle reserveColliderHandle();
    CompoundHandle reserveCompoundHandle();
    MeshHandle reserveMeshHandle();
-   HullHandle reserveHullHandle();
+   HullGeometryHandle reserveHullHandle();
 
    void releaseBodyReservation(BodyHandle);
    void releaseColliderReservation(ColliderHandle);
    void releaseCompoundReservation(CompoundHandle);
    void releaseMeshReservation(MeshHandle);
-   void releaseHullReservation(HullHandle);
+   void releaseHullReservation(HullGeometryHandle);
 
    //===========================================
    // Creation
    //===========================================
    MeshShape* commitMesh(MeshHandle, MeshShape&&);
-   Hull* commitHull(HullHandle, Hull&&);
+   HullGeometry* commitHull(HullGeometryHandle, HullGeometry&&);
    RigidBody* commitBody(BodyHandle, RigidBody&&);
    Collider* commitCollider(ColliderHandle, Collider&&);
    Compound* commitCompound(CompoundHandle, Compound&&);
@@ -87,7 +90,7 @@ public:
    // Deletion
    //===========================================
    void destroyMesh(MeshHandle);
-   void destroyHull(HullHandle);
+   void destroyHull(HullGeometryHandle);
    void destroyBody(BodyHandle);
    void destroyMotionState(MotionStateHandle);
    void destroySleepState(SleepStateHandle);
@@ -101,9 +104,9 @@ public:
    MeshShape* tryGetMesh(MeshHandle, SourceLoc c = SourceLoc::current());
    const MeshShape* tryGetMesh(MeshHandle, SourceLoc c = SourceLoc::current()) const;
 
-   Hull& getHull(HullHandle);
-   Hull* tryGetHull(HullHandle, SourceLoc c = SourceLoc::current());
-   const Hull* tryGetHull(HullHandle, SourceLoc c = SourceLoc::current()) const;
+   HullGeometry& getHull(HullGeometryHandle);
+   HullGeometry* tryGetHull(HullGeometryHandle, SourceLoc c = SourceLoc::current());
+   const HullGeometry* tryGetHull(HullGeometryHandle, SourceLoc c = SourceLoc::current()) const;
 
    RigidBody& getBody(BodyHandle);
    RigidBody* tryGetBody(BodyHandle, SourceLoc c = SourceLoc::current());
@@ -127,8 +130,8 @@ public:
    //===========================================
    // Get storage
    //===========================================
-   SlotMap<Hull, HullHandle>& hullStorage();
-   const SlotMap<Hull, HullHandle>& hullStorage() const;
+   SlotMap<HullGeometry, HullGeometryHandle>& hullStorage();
+   const SlotMap<HullGeometry, HullGeometryHandle>& hullStorage() const;
 
    SlotMap<MeshShape, MeshHandle>& meshStorage();
    const SlotMap<MeshShape, MeshHandle>& meshStorage() const;
@@ -159,8 +162,8 @@ public:
    std::unordered_map<std::string, MeshHandle>& getMeshRegistry() { return meshRegistry; }
    const std::unordered_map<std::string, MeshHandle>& getMeshRegistry() const { return meshRegistry; }
 
-   std::unordered_map<std::string, HullHandle>& getHullRegistry() { return hullRegistry; }
-   const std::unordered_map<std::string, HullHandle>& getHullRegistry() const { return hullRegistry; }
+   std::unordered_map<std::string, HullGeometryHandle>& getHullRegistry() { return hullRegistry; }
+   const std::unordered_map<std::string, HullGeometryHandle>& getHullRegistry() const { return hullRegistry; }
 
 private:
    int colliderId = 0;
@@ -170,10 +173,10 @@ private:
    SlotMap<SleepState, SleepStateHandle> sleepStates{ "SleepState" };
    SlotMap<Collider, ColliderHandle> colliders{ "Collider" };
    SlotMap<Compound, CompoundHandle> compounds{ "Compound" };
-   SlotMap<Hull, HullHandle> hulls{ "Hulls" };
+   SlotMap<HullGeometry, HullGeometryHandle> hulls{ "Hulls" };
    SlotMap<MeshShape, MeshHandle> meshes{ "Mesh" };
 
-   std::unordered_map<std::string, HullHandle> hullRegistry;
+   std::unordered_map<std::string, HullGeometryHandle> hullRegistry;
    std::unordered_map<std::string, MeshHandle> meshRegistry;
 };
 }

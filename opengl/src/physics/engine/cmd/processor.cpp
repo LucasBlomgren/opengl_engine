@@ -10,7 +10,7 @@
 
 #include "physics/engine/cmd/processor.h"
 
-#include "physics/collider/shapes/convex_hull.h"
+#include "physics/collider/shapes/hull.h"
 #include "physics/collider/shapes/mesh_shape.h"
 #include "physics/broadphase/broadphase_manager.h"
 #include "physics/storage/physics_storage.h"
@@ -208,13 +208,13 @@ void Processor::process(
 void Processor::processLifecycleCommands(Buffer::Batch& batch)
 {
    // Destroy Hulls
-   for (HullHandle h : batch.hullDestroys) {
+   for (HullGeometryHandle h : batch.hullDestroys) {
       physicsStorage.destroyHull(h);
       std::cout << "ConvexHull destroyed" << std::endl;
    }
    // Commit Hulls
    for (auto& [hullH, hull] : batch.hullCreates) {
-      Hull* m = physicsStorage.commitHull(hullH, std::move(hull));
+      HullGeometry* m = physicsStorage.commitHull(hullH, std::move(hull));
       std::cout << "ConvexHull committed" << std::endl;
       //m->printData();
    }

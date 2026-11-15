@@ -137,11 +137,11 @@ public:
    // Complete command batch
    //=========================================
    struct Batch {
-      std::unordered_map<HullHandle, Hull> hullCreates;
+      std::unordered_map<HullGeometryHandle, HullGeometry> hullCreates;
       std::unordered_map<MeshHandle, MeshShape> meshCreates;
       std::unordered_map<BodyHandle, RigidBody> bodyCreates;
       std::unordered_map<ColliderHandle, Collider> colliderCreates;
-      std::unordered_set<HullHandle> hullDestroys;
+      std::unordered_set<HullGeometryHandle> hullDestroys;
       std::unordered_set<MeshHandle> meshDestroys;
       std::unordered_set<BodyHandle> bodyDestroys;
       std::unordered_map<ColliderHandle, BodyHandle> colliderDestroys;
@@ -171,12 +171,12 @@ public:
    //=========================================
    // Lifecycle recording
    //=========================================
-   void recordHullCreate(HullHandle hull, Hull&& hullShape);
+   void recordHullCreate(HullGeometryHandle hull, HullGeometry&& hullShape);
    void recordMeshCreate(MeshHandle mesh, MeshShape&& meshShape);
    void recordBodyCreate(BodyHandle body, RigidBody&& bodyData);
    void recordColliderCreate(ColliderHandle collider, Collider&& colliderData);
 
-   bool recordHullDestroy(HullHandle hull, PhysicsStorage& physicsStorage);
+   bool recordHullDestroy(HullGeometryHandle hull, PhysicsStorage& physicsStorage);
    bool recordMeshDestroy(MeshHandle mesh, PhysicsStorage& physicsStorage);
    bool recordBodyDestroy(BodyHandle body, PhysicsStorage& physicsStorage);
    bool recordColliderDestroy(ColliderHandle collider, PhysicsStorage& physicsStorage);
@@ -245,8 +245,8 @@ private:
    void removeMutationsTargeting(ColliderHandle collider);
 
    std::vector<Mutation> mutations;
-   std::unordered_map<HullHandle, Hull> hullCreates;
-   std::unordered_set<HullHandle> hullDestroys;
+   std::unordered_map<HullGeometryHandle, HullGeometry> hullCreates;
+   std::unordered_set<HullGeometryHandle> hullDestroys;
 
    std::unordered_map<MeshHandle, MeshShape> meshCreates;
    std::unordered_set<MeshHandle> meshDestroys;

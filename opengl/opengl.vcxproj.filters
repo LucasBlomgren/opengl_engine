@@ -90,6 +90,7 @@
     <ClCompile Include="src\physics\sleep\sleep_manager.cpp" />
     <ClCompile Include="src\physics\collider\shapes\mesh_shape.cpp" />
     <ClCompile Include="src\physics\collider\geometry\mesh_geometry.cpp" />
+    <ClCompile Include="src\physics\collider\shapes\hull.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="src">
@@ -219,7 +220,8 @@
     <ClInclude Include="src\physics\collider\body_collider_utils.h" />
     <ClInclude Include="src\physics\collider\shapes\mesh_shape.h" />
     <ClInclude Include="src\physics\collider\geometry\mesh_geometry.h" />
-    <ClInclude Include="src\physics\collider\shapes\convex_hull.h" />
+    <ClInclude Include="src\physics\collider\shapes\hull.h" />
+    <ClInclude Include="src\physics\storage\internal_handles.h" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="src\UV0.png" />

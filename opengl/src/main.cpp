@@ -24,12 +24,6 @@
 
 float loadTimeStart = (float)glfwGetTime();
 
-// overload operator<< for glm::vec3 
-std::ostream& operator<<(std::ostream& os, const glm::vec3& v) {
-   os << "(" << v.x << ", " << v.y << ", " << v.z << ")";
-   return os;
-}
-
 void framebuffer_size_callback(GLFWwindow* window, int width, int height) {
    glViewport(0, 0, width, height);
 }
@@ -247,7 +241,7 @@ int main() {
       hullCollider.faces.push_back(faceDesc);
    }
 
-   physics::HullHandle hullHandle =
+   physics::HullGeometryHandle HullGeometryHandle =
       physicsEngine.uploadConvexHull("Cylinder", hullCollider);
 
 
@@ -311,7 +305,7 @@ int main() {
       SubPartDesc sub;
       sub.localTransformHandle = world.createTransform();
       sub.meshName = "cylinder_render";
-      sub.ShapeType = physics::ShapeType::CONVEX_HULL;
+      sub.ShapeType = physics::ShapeType::HULL;
       desc.parts.push_back(sub);
 
       GameObjectHandle objH = world.createGameObject(desc);
@@ -319,7 +313,7 @@ int main() {
 
       // 2. Create Hull Collider
       physics::ColliderDesc colliderDesc;
-      colliderDesc.shape = hullHandle;
+      colliderDesc.shape = HullGeometryHandle;
       colliderDesc.localPose = {};
 
       // 3. Attach Collider to GameObject's RigidBody
@@ -336,7 +330,7 @@ int main() {
       SubPartDesc sub;
       sub.localTransformHandle = world.createTransform();
       sub.meshName = "cylinder_render";
-      sub.ShapeType = physics::ShapeType::CONVEX_HULL;
+      sub.ShapeType = physics::ShapeType::HULL;
       desc.parts.push_back(sub);
 
       GameObjectHandle objH = world.createGameObject(desc);
@@ -344,7 +338,7 @@ int main() {
 
       // 2. Create Hull Collider
       physics::ColliderDesc colliderDesc;
-      colliderDesc.shape = hullHandle;
+      colliderDesc.shape = HullGeometryHandle;
       colliderDesc.localPose = {};
 
       // 3. Attach Collider to GameObject's RigidBody

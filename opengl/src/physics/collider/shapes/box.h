@@ -29,6 +29,7 @@ inline constexpr std::array<std::array<int, 4>, 6> FACE_INDICES = { {
     {{4, 5, 6, 7}}  // MaxZ
 } };
 
+
 inline const std::array<glm::vec3, 3> LOCAL_AXES = {
     glm::vec3(1.0f, 0.0f, 0.0f),
     glm::vec3(0.0f, 1.0f, 0.0f),
@@ -62,12 +63,6 @@ private:
    std::array<glm::vec3, 8> localVertices{};
 
    void rebuildLocalVertices();
-};
-
-
-struct BoxData {
-   Box box;
-   ColliderTransformCache transformCache;
 };
 
 }

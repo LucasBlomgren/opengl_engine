@@ -36,7 +36,7 @@ struct MeshGeometryDesc {
 };
 
 using ColliderShapeDesc =
-   std::variant<BoxShapeDesc, SphereShapeDesc, HullHandle, MeshHandle>;
+   std::variant<BoxShapeDesc, SphereShapeDesc, HullGeometryHandle, MeshHandle>;
 
 //=======================================================
 // For use with Engine::createCollider() to
