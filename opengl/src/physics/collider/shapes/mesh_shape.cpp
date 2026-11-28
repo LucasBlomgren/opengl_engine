@@ -40,9 +40,8 @@ AABB MeshShape::initBVH() {
       }
    }
 
+   bvh.build(aabbs);
+
    return rootAABB;
-
-   //MeshBVH.build(aabbs);
 }
-
 }

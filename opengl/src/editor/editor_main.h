@@ -103,6 +103,8 @@ private:
    FrameTimers* frameTimers = nullptr;
    GpuTimers* gpuTimers = nullptr;
 
+   physics::HullGeometryHandle hullHandle;
+
    bool viewportCapturedRMB = false;
    bool viewportCapturedLMB = false;
    bool viewportCapturedMMB = false;

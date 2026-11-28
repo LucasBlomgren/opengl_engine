@@ -75,6 +75,7 @@ public:
    void inertiaCube(const float sideX);
    void inertiaCuboid(const glm::vec3& scale);
    void inertiaSphere(const glm::vec3& scale);
+   void inertiaCylinder(float radius, float height);
 
    bool approxEqual(float a, float b, float epsilon = 0.0001f) {
       return fabs(a - b) < epsilon;

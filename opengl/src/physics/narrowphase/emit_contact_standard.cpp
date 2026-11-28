@@ -1,3 +1,5 @@
+#include "pch.h"
+
 #include "narrowphase_manager.h"
 
 namespace physics::internal {
@@ -9,13 +11,12 @@ void NarrowphaseManager::emitRigidContact(
    ContactBatch& batch,
    OverlapHit& hit)
 {
-   // Primitive shapes only
-   if (SAT::Result* geometry = 
-      std::get_if<SAT::Result>(&hit.geometry)) 
-   {
-      ColliderEndpointRef& a = hit.pair.a;
-      ColliderEndpointRef& b = hit.pair.b;
+   ColliderEndpointRef& a = hit.pair.a;
+   ColliderEndpointRef& b = hit.pair.b;
 
+   // Primitive shapes only
+   if (SAT::Result* geometry = std::get_if<SAT::Result>(&hit.geometry)) 
+   {
       tryExportExternalContact(hit.pair, *geometry);
 
       if (a.body->type == BodyType::Kinematic &&
@@ -41,10 +42,17 @@ void NarrowphaseManager::emitRigidContact(
       batch.contacts.push_back(contactPtr);
    }
    // Mesh shapes involved
-   else if (std::vector<SAT::Result>* geometry =
+   else if (std::vector<SAT::Result>* geometry = 
       std::get_if<std::vector<SAT::Result>>(&hit.geometry)) 
    {
+      SAT::findBestTriangles(*geometry);
 
+      glm::vec3 avgNormal = getAvgNormal(*geometry);
+      // temporary fallback for degenerate cases where all SAT normals cancel 
+      // each other out, resulting in zero avg normal.
+      if (glm::length2(avgNormal) < 1e-8f) {
+         avgNormal = SAT_resultsList[0].normal;
+      }
    }
 }
 
@@ -68,9 +76,9 @@ Contact* NarrowphaseManager::createManifold(
          return collisionManifold->boxSphere(
             contact, *contactCache, *geometry);
 
-      //case ShapePairKind::BoxHull:
-         //return collisionManifold->boxHull(
-         //   contact, *contactCache, *geometry);
+      case ShapePairKind::BoxHull:
+         return collisionManifold->boxHull(
+            contact, *contactCache, *geometry);
 
       case ShapePairKind::SphereSphere:
          return collisionManifold->sphereSphere(
@@ -80,9 +88,9 @@ Contact* NarrowphaseManager::createManifold(
          //return collisionManifold->sphereHull(
          //   contact, *contactCache, *geometry);
 
-      //case ShapePairKind::HullHull:
-         //return collisionManifold->hullHull(
-         //   contact, *contactCache, *geometry);
+      case ShapePairKind::HullHull:
+         return collisionManifold->hullHull(
+            contact, *contactCache, *geometry);
       }
 
    }

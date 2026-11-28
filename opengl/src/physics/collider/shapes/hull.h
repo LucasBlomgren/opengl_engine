@@ -111,7 +111,6 @@ public:
 
 };
 
-
 struct Hull {
    HullGeometryHandle geometry;
    HullWorldCache worldCache;
@@ -120,22 +119,19 @@ struct Hull {
 
    const std::vector<glm::vec3>& getVertices(
       const HullGeometry& geo,
-      const Pose& pose) const
-   {
+      const Pose& pose) const {
       return worldCache.getVertices(geo, pose);
    }
 
    const std::vector<glm::vec3>& getNormals(
       const HullGeometry& geo,
-      const Pose& pose) const
-   {
+      const Pose& pose) const {
       return worldCache.getNormals(geo, pose);
    }
 
    const std::vector<glm::vec3>& getEdgeDirs(
       const HullGeometry& geo,
-      const Pose& pose) const
-   {
+      const Pose& pose) const {
       return worldCache.getEdgeDirs(geo, pose);
    }
 };

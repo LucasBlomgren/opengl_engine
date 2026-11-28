@@ -99,7 +99,7 @@ void Engine::updateColliders(RigidBody& body)
          // Update collider AABB
          if (const auto* meshH = std::get_if<MeshHandle>(&collider.shape)) {
             const MeshShape& mesh = physicsStorage.getMesh(*meshH);
-            collider.transformLocalAABB(mesh.localAABB);
+            collider.transformLocalAABB(mesh.rootAABB);
          }
          else if (const auto* hull = std::get_if<Hull>(&collider.shape)) {
             const HullGeometry& geometry = physicsStorage.getHull(hull->geometry);

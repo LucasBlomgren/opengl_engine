@@ -204,7 +204,7 @@ void Engine::beginPhysicsStep(float outerDt) {
    for (auto& [key, contact] : contactCache) {
       contact.wasUsedThisFrame = false;
 
-      for (size_t i = 0; i < contact.numPoints; ++i) {
+      for (size_t i = 0; i < contact.points.size(); ++i) {
          ContactPoint& contactPoint = contact.points[i];
          contactPoint.wasUsedThisFrame = false;
          contactPoint.wasWarmStarted = false;

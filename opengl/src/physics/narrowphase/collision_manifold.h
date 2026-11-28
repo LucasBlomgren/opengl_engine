@@ -2,6 +2,8 @@
 
 #include <unordered_map>
 
+#include "physics/storage/physics_storage.h"
+
 #include "SAT/sat.h"
 #include "narrowphase_types.h"
 
@@ -68,24 +70,7 @@ struct Contact {
    // contact normal, precomputed from SAT result for warm starting and impulse solving
    glm::vec3 normal{ 0.0f };
 
-   std::array<ContactPoint, MaxContactPoints> points{};
-   uint32_t numPoints = 0;
-
-   void clearPoints() {
-      numPoints = 0;
-   }
-
-   void addPoint(const ContactPoint& cp) {
-      points[numPoints++] = cp;
-   }
-
-   bool tryAddPoint(const ContactPoint& cp) {
-      if (numPoints >= points.size())
-         return false;
-
-      points[numPoints++] = cp;
-      return true;
-   }
+   std::vector<ContactPoint> points;
 
    // tangential basis vectors, precomputed from 
    // the contact normal for warm starting and impulse solving
@@ -111,8 +96,8 @@ struct Contact {
    // for box-box and box-mesh collisions, to avoid redundant 
    // computations in contact point generation and warm starting
    bool objBisReference = true;
-   std::array<glm::vec3, 4> referenceFace{ glm::vec3(0.0f) };
-   std::array<glm::vec3, 4> incidentFace{ glm::vec3(0.0f) };
+   std::vector<glm::vec3> referenceFace;
+   std::vector<glm::vec3> incidentFace;
    glm::vec3 referenceFaceNormal{ 0.0f };
 
    // body vs body
@@ -150,58 +135,82 @@ public:
    static constexpr uint32_t MaxClippedPoints = 16;
    static constexpr uint32_t MaxMeshContactCandidates = 256;
 
+   void init(PhysicsStorage* storage) {
+      this->storage = storage;
+   }
+
    size_t generateKey(int idA, int idB);
 
    Contact* boxBox(
       Contact& outContact,
-      std::unordered_map<size_t, Contact>& contactCache,
+      std::unordered_map<size_t, Contact>& cache,
       SAT::Result& satResult);
 
    Contact* boxSphere(
       Contact& outContact,
-      std::unordered_map<size_t, Contact>& contactCache,
+      std::unordered_map<size_t, Contact>& cache,
+      SAT::Result& satResult);
+
+   Contact* boxHull(
+      Contact& contact,
+      std::unordered_map<size_t, Contact>& cache,
       SAT::Result& satResult);
 
    Contact* boxMesh(
       Contact& outContact,
-      std::unordered_map<size_t, Contact>& contactCache,
+      std::unordered_map<size_t, Contact>& cache,
       std::vector<SAT::Result>& allResults);
 
    Contact* sphereSphere(
       Contact& outContact,
-      std::unordered_map<size_t, Contact>& contactCache,
+      std::unordered_map<size_t, Contact>& cache,
       SAT::Result& satResult);
 
    Contact* sphereMesh(
       Contact& outContact,
-      std::unordered_map<size_t, Contact>& contactCache,
+      std::unordered_map<size_t, Contact>& cache,
       std::vector<SAT::Result>& allResults);
 
+   Contact* hullHull(
+      Contact& outContact,
+      std::unordered_map<size_t, Contact>& cache,
+      SAT::Result& satResult);
+
 private:
+   PhysicsStorage* storage = nullptr;
+
    // reference face selection for box-box and box-mesh collisions
    void selectOOBBCollisionRefFaceAndNormal(
       const Collider* collider,
       const Pose& pose,
-      ColliderTransformCache& transformCache,
+      ColliderTransformCache& cache,
       const glm::vec3& normal,
-      std::array<glm::vec3, 4>& outFace,
+      std::vector<glm::vec3>& outFace,
       glm::vec3& outNormal);
 
    void selectOOBBCollisionIncidentFace(
       const Collider* collider,
       const Pose& pose,
-      ColliderTransformCache& transformCache,
+      ColliderTransformCache& cache,
       const glm::vec3& normal,
-      std::array<glm::vec3, 4>& outFace);
+      std::vector<glm::vec3>& outFace);
+
+   void selectFace(
+      const glm::vec3& normal,
+      ColliderTransformCache& cache,
+      const Pose& pose,
+      MeshGeometry& geometry,
+      std::vector<glm::vec3>& outFace,
+      glm::vec3& outNormal);
 
    // furthest point selection for terrain collisions
    void pickFourFurthestPoints();
    void addFurthestPoint();
 
    // Sutherland-Hodgman clipping
-   std::array<Plane, 4> clippingPlanes;
+   std::vector<Plane> clippingPlanes;
    void createClippingPlanes(
-      const std::array<glm::vec3, 4>& face,
+      const std::vector<glm::vec3>& face,
       const glm::vec3& faceNormal);
 
    void getIntersectionPoint(
@@ -218,28 +227,23 @@ private:
       const float tolerance);
 
    void clipPoints(
-      const std::array<glm::vec3, 4>& referenceFace,
-      const std::array<glm::vec3, 4>& incidentFace,
+      const std::vector<glm::vec3>& referenceFace,
+      const std::vector<glm::vec3>& incidentFace,
       int incidentCount,
       const glm::vec3& referenceFaceNormal);
 
    // contact point reduction and penetration depth computation
    void contactPointReduction(Contact& contact,
-      const std::array<ContactPoint, MaxClippedPoints>& candidates,
-      uint32_t candidateCount);
+      const std::vector<ContactPoint>& candidates);
+
    float computePenetrationDepth(const glm::vec3& point,
-      const std::array<glm::vec3, 4>& refFace,
+      const std::vector<glm::vec3>& refFace,
       const glm::vec3& refFaceNormal);
 
    // contact cache integration
    Contact* integrateContact(
       std::unordered_map<size_t, Contact>& contactCache,
       Contact& contact);
-
-   void applySatToContactPoint(
-      Contact& contact,
-      const SAT::Result& sat
-   );
 
    struct MeshContactCandidate {
       glm::vec3 worldPos{};
@@ -248,23 +252,16 @@ private:
    };
 
    // clipping scratch
-   std::array<glm::vec3, MaxClippedPoints> clippedPoints{};
+   std::vector<glm::vec3> clippedPoints;
    uint32_t clippedPointCount = 0;
 
-   std::array<glm::vec3, MaxClippedPoints> contactPoints{};
-   std::array<glm::vec3, MaxClippedPoints> nextContactPoints{};
-   std::array<bool, MaxClippedPoints> clippingStatus{};
+   std::vector<glm::vec3> contactPoints;
+   std::vector<glm::vec3> nextContactPoints;
+   std::vector<bool> clippingStatus;
 
    // mesh candidate scratch
-   std::array<MeshContactCandidate, MaxMeshContactCandidates> meshCandidates{};
-   uint32_t meshCandidateCount = 0;
-
-   std::array<MeshContactCandidate, MaxContactPoints> furthestCandidates{};
-   uint32_t furthestCandidateCount = 0;
-
-   std::array<int, MaxContactPoints> selectedCandidateIndices{};
-   uint32_t selectedCandidateCount = 0;
+   std::vector<MeshContactCandidate> meshCandidates;
+   std::vector<MeshContactCandidate> furthestCandidates;
+   std::vector<int> selectedCandidateIndices;
 };
-
-
 }

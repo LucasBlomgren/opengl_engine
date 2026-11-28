@@ -39,6 +39,8 @@ void Engine::activateScene(
       &contactCache
    );
 
+   collisionManifold.init(&physicsStorage);
+
    pgsSolver.init(physicsStorage);
 
    processPendingCommands();

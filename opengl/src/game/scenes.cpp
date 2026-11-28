@@ -21,6 +21,14 @@ void SceneBuilder::createGridFloor(glm::vec3& offset, glm::vec3& cellSize, int g
 }
 
 void SceneBuilder::emptyScene() {
+   generateFlatTerrain(
+      /*offset*/glm::vec3(-50.0, -90.0, -50.0),
+      /*gridX=*/44,
+      /*gridZ=*/44,
+      /*cellSize=*/3.0,
+      /*maxHeight=*/240.0
+   );
+
    glm::vec3 offset = { -30.0f, -0.5f, -30.0f };
    glm::vec3 cellSize = { 50, 1, 50 };
    createGridFloor(offset, cellSize, 10, 8);

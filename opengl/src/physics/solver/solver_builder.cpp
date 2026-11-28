@@ -163,7 +163,7 @@ void PGSSolver::buildSolverData(
          solverBodyWriteBack[bodyBIndex] = 1;
       }
 
-      for (size_t i = 0; i < contact->numPoints; ++i) {
+      for (size_t i = 0; i < contact->points.size(); ++i) {
          ContactPoint& cp = contact->points[i];
          ContactConstraintPoint& ccp = contactPoints.emplace_back();
 

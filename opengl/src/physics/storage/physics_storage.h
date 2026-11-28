@@ -22,6 +22,7 @@ using SourceLoc = std::source_location;
 class PhysicsStorage {
 public:
    void clear();
+   void clearSharedResources();
 
    //===========================================
    // Handle alive check

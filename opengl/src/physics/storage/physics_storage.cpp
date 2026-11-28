@@ -30,17 +30,28 @@ template bool PhysicsStorage::isAlive<SleepStateTag>(
    SleepStateHandle) const;
 
 //===========================================
-// Clear all data
+// Clear active bodies
 //===========================================
-void PS::clear() {
-   hulls.clear();
-   meshes.clear();
+void PhysicsStorage::clear() {
    colliders.clear();
    bodies.clear();
    motionStates.clear();
    sleepStates.clear();
    colliderId = 0;
    rigidBodyId = 0;
+
+   clearSharedResources();
+}
+
+//===========================================
+// Clear uploaded shared resources
+//===========================================
+void PhysicsStorage::clearSharedResources() {
+   hulls.clear();
+   meshes.clear();
+
+   hullRegistry.clear();
+   meshRegistry.clear();
 }
 
 //===========================================
@@ -100,7 +111,7 @@ const CompoundMap& PS::compoundStorage() const { return compounds; }
 //===========================================
 // Get Body AABB
 //===========================================
-AABB& PS::getAABB(const BodyHandle h) 
+AABB& PhysicsStorage::getAABB(const BodyHandle h)
 {
    RigidBody& body = getBody(h);
    BodyColliderRef& ref = body.colliderRef;

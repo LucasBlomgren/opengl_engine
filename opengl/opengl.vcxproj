@@ -268,6 +268,7 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="src\physics\broadphase\broadphase_manager.cpp" />
+    <ClCompile Include="src\physics\bvh\bvh_mesh.cpp" />
     <ClCompile Include="src\physics\bvh\bvh_terrain.cpp" />
     <ClCompile Include="src\physics\collider\aabb.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Use</PrecompiledHeader>
@@ -324,6 +325,7 @@
     <ClInclude Include="src\ecs\entity_pool.h" />
     <ClInclude Include="src\game\game_handles.h" />
     <ClInclude Include="src\physics\bodies\motion_state.h" />
+    <ClInclude Include="src\physics\bvh\bvh_mesh.h" />
     <ClInclude Include="src\physics\collider\body_collider_utils.h" />
     <ClInclude Include="src\physics\collider\collider_ref.h" />
     <ClInclude Include="src\physics\collider\compound_collider.h" />

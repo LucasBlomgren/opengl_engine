@@ -93,8 +93,11 @@ GameObjectHandle createSphere(
 {
    GameObjectDesc sphere;
    sphere.name = "Sphere";
-   sphere.rootTransformHandle =
-      world.createTransform(position, glm::quat{ 1.0f, 0.0f, 0.0f, 0.0f }, glm::vec3{ size });
+   sphere.rootTransformHandle = world.createTransform(
+         position, 
+         glm::quat{ 1.0f, 0.0f, 0.0f, 0.0f }, 
+         glm::vec3{ size }
+      );
    sphere.mass = mass;
    SubPartDesc part;
    part.name = "MainPart";
@@ -104,6 +107,46 @@ GameObjectHandle createSphere(
    part.textureName = "checker_magenta";
    sphere.parts.push_back(part);
    return world.createGameObject(sphere);
+}
+
+GameObjectHandle createHull(
+   physics::HullGeometryHandle handle,
+   physics::Engine* physics,
+   World& world,
+   glm::vec3 position,
+   float size,
+   float mass)
+{
+   // 1. Create GameObject
+   GameObjectDesc hull;
+   hull.name = "Hull";
+   hull.rootTransformHandle = world.createTransform(
+      position,
+      glm::quat(glm::radians(glm::vec3(0.0f, 0.0f, 90.0f))),
+      glm::vec3{ size }
+   );
+   hull.mass = mass;
+
+   SubPartDesc sub;
+   sub.localTransformHandle = world.createTransform();
+   sub.meshName = "cylinder_render";
+   sub.ShapeType = physics::ShapeType::HULL;
+   sub.textureName = "checker_magenta2";
+   hull.parts.push_back(sub);
+
+   GameObjectHandle objH = world.createGameObject(hull);
+   GameObject* obj = world.getGameObject(objH);
+
+   // 2. Create Hull Collider
+   physics::ColliderDesc colliderDesc;
+   colliderDesc.shape = handle;
+   colliderDesc.localPose = {};
+
+   // 3. Attach Collider to GameObject's RigidBody
+   physics::ColliderHandle colliderH =
+      physics->createCollider(obj->rigidBodyHandle, colliderDesc);
+
+   return objH;
 }
 }
 
@@ -158,6 +201,28 @@ void Editor::EditorMain::init(
       gpuTimers
    );
    panelManager->init();
+
+
+   // upload hull
+   Mesh* mesh = meshManager->getMesh("cylinder_collider");
+   physics::MeshGeometryDesc hullCollider;
+
+   for (Vertex& v : mesh->vertices) {
+      hullCollider.vertices.push_back(v.position);
+   }
+
+   for (std::vector<uint32_t>& face : mesh->faces) {
+      physics::FaceDesc faceDesc;
+      faceDesc.firstIndex = hullCollider.faceIndices.size();
+      faceDesc.vertexCount = face.size();
+
+      for (uint32_t idx : face) {
+         hullCollider.faceIndices.push_back(idx);
+      }
+      hullCollider.faces.push_back(faceDesc);
+   }
+
+   hullHandle = physicsEngine->uploadConvexHull("Cylinder", hullCollider);
 }
 
 void Editor::EditorMain::resetState() {
@@ -306,7 +371,11 @@ void Editor::EditorMain::handleInput(
          glm::vec3 position = { camera->position + camera->front * 5.0f };
          //GameObjectHandle newObject = createSphere(*world, position, shootSize, shootMass);
 
-         GameObjectHandle newObject = createChair(*world, position, shootSize, shootMass);
+         //GameObjectHandle newObject = createChair(*world, position, shootSize, shootMass);
+
+         GameObjectHandle newObject =
+            createHull(hullHandle, physicsEngine, *world, position, shootSize, shootMass);
+
 
          GameObject* object = world->getGameObject(newObject);
 
@@ -375,7 +444,11 @@ void Editor::EditorMain::handleInput(
 
                //GameObjectHandle newObject = createSphere(*world, position, shootSize, shootMass);
 
-               GameObjectHandle newObject = createChair(*world, position, shootSize, shootMass);
+               //GameObjectHandle newObject = 
+                  //createChair(*world, position, shootSize, shootMass);
+
+               GameObjectHandle newObject = 
+                  createHull(hullHandle, physicsEngine, *world, position, shootSize, shootMass);
 
                GameObject* object = world->getGameObject(newObject);
 

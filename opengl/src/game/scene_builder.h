@@ -44,6 +44,8 @@ public:
 
    void createScene(int sceneID, bool isPlayerMode, int amount);
 
+   void createPhysicsTerrain();
+
    void emptyScene();
    void staircaseScene();
    void sandBox();

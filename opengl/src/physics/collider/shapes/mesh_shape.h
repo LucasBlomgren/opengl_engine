@@ -2,7 +2,7 @@
 
 #include "physics/collider/geometry/mesh_geometry.h"
 #include "physics/collider/aabb.h"
-#include "physics/collider/collider_transform_cache.h"
+#include "physics/bvh/bvh_mesh.h"
 
 #include <cstdint>
 #include <vector>
@@ -11,8 +11,8 @@
 namespace physics::internal {
 
 struct MeshShape : MeshGeometry {
-   AABB localAABB;
-   // MeshBVH bvh;
+   AABB rootAABB;
+   MeshBVH bvh;
 
    MeshShape(
       const std::vector<glm::vec3>& vertices,
@@ -22,15 +22,14 @@ struct MeshShape : MeshGeometry {
    {
       deduplicateVertices();
       computeFaceNormals();
-      localAABB = initBVH();
+      rootAABB = initBVH();
    }
 
    AABB initBVH();
-};
 
-struct MeshData {
-   MeshShape mesh;
-   ColliderTransformCache transformCache;
+   AABB& getAABB() {
+      return rootAABB;
+   }
 };
 
 }

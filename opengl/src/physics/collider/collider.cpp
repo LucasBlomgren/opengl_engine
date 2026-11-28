@@ -63,8 +63,7 @@ void Collider::rebuildAABB() {
    }
 }
 
-void Collider::transformLocalAABB(const AABB& localAABB)
-{
+void Collider::transformLocalAABB(const AABB& localAABB) {
    const glm::mat3 R = glm::mat3_cast(worldPose.orientation);
 
    const glm::vec3 center =

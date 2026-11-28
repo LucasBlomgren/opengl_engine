@@ -261,7 +261,10 @@ ColliderHandle Engine::createCollider(
 
    collider.updateWorldPose(body->pose);
    collider.updateShape();
-   collider.rebuildAABB();
+
+   if (collider.type == ShapeType::BOX || collider.type == ShapeType::SPHERE) {
+      collider.rebuildAABB();
+   }
 
    commandBuffer.recordColliderCreate(
       colliderHandle,

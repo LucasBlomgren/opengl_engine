@@ -73,21 +73,20 @@ ResolvedColliderPair pair)
       hull.getNormals(hullGeometry, pair.b.collider->worldPose),
       box.worldAxes,
       hull.getEdgeDirs(hullGeometry, pair.b.collider->worldPose),
-      SATgeometry))
+      SATgeometry)) 
    {
       return std::nullopt;
    }
 
-   std::cout 
-      << "Normal:" 
-      << SATgeometry.normal 
-      << " Depth: " 
-      << SATgeometry.depth 
-      << std::endl;
+   glm::vec3 centerA = std::get<Box>(pair.a.collider->shape).worldCenter;
+   glm::vec3 centerB =
+      pair.b.collider->worldPose.orientation *
+      hullGeometry.localAABB.center() +
+      pair.b.collider->worldPose.position;
 
-   //return OverlapHit{ std::move(pair), std::move(SATgeometry) };
+   SAT::reverseNormal(centerA, centerB, SATgeometry.normal);
 
-   return std::nullopt;
+   return OverlapHit{ std::move(pair), std::move(SATgeometry) };
 }
 
 //=======================================================
@@ -96,16 +95,39 @@ ResolvedColliderPair pair)
 std::optional<OverlapHit> NarrowphaseManager::tryBoxMesh(
    ResolvedColliderPair pair)
 {
-   //SAT::Result geometry{};
-   //if (!SAT::sphereSphere(
-   //   *pair.a.collider,
-   //   *pair.b.collider,
-   //   geometry))
-   //{
+   // 1. first mesh BVH midphase
+
+
+
+   //// 2. narrow phase
+   //std::vector<SAT::Result> results;
+   ////results.reserve(hits_from_mesh_midphase);
+
+   //// SAT for each tri
+   //for (Tri* tri : candidates) {
+   //   SAT::Result result;
+
+   //   // First: only use boxTri as "does this box overlap this triangle at all?"
+   //   if (!SAT::intersectPolygons(
+   //      box.worldVertices,
+   //      tri->vertices,
+   //      box.worldAxes,
+   //      std::span<const glm::vec3>{&tri->normal, 1},
+   //      box.worldAxes,
+   //      tri->edgeDirs,
+   //      result))
+   //   {
+   //      continue;
+   //   }
+
+   //   results.push_back(result);
+   //}
+
+   //if (results.empty()) {
    //   return std::nullopt;
    //}
 
-   //return OverlapHit{ std::move(pair), std::move(geometry) };
+   //return OverlapHit{ std::move(pair), std::move(results) };
 
    return std::nullopt;
 }
@@ -174,18 +196,38 @@ std::optional<OverlapHit> NarrowphaseManager::trySphereMesh(
 std::optional<OverlapHit> NarrowphaseManager::tryHullHull(
    ResolvedColliderPair pair)
 {
-   //SAT::Result geometry{};
-   //if (!SAT::sphereSphere(
-   //   *pair.a.collider,
-   //   *pair.b.collider,
-   //   geometry))
-   //{
-   //   return std::nullopt;
-   //}
+   Hull& A = std::get<Hull>(pair.a.collider->shape);
+   HullGeometry& geometryA = storage->getHull(A.geometry);
 
-   //return OverlapHit{ std::move(pair), std::move(geometry) };
+   Hull& B = std::get<Hull>(pair.b.collider->shape);
+   HullGeometry& geometryB = storage->getHull(B.geometry);
 
-   return std::nullopt;
+   SAT::Result SATgeometry{};
+   if (!SAT::intersectPolygons(
+      A.getVertices(geometryA, pair.a.collider->worldPose),
+      B.getVertices(geometryB, pair.b.collider->worldPose),
+      A.getNormals(geometryA, pair.a.collider->worldPose),
+      B.getNormals(geometryB, pair.b.collider->worldPose),
+      A.getEdgeDirs(geometryA, pair.a.collider->worldPose),
+      B.getEdgeDirs(geometryB, pair.b.collider->worldPose),
+      SATgeometry))
+   {
+      return std::nullopt;
+   }
+
+   glm::vec3 centerA =
+      pair.a.collider->worldPose.orientation *
+      geometryA.localAABB.center() +
+      pair.a.collider->worldPose.position;
+
+   glm::vec3 centerB =
+      pair.b.collider->worldPose.orientation *
+      geometryB.localAABB.center() +
+      pair.b.collider->worldPose.position;
+
+   SAT::reverseNormal(centerA, centerB, SATgeometry.normal);
+
+   return OverlapHit{ std::move(pair), std::move(SATgeometry) };
 }
 
 //=======================================================

@@ -23,12 +23,12 @@ using ColliderShape = std::variant<
 class Collider {
 public:
    int id = -1;
+   BodyHandle bodyHandle;
 
    ShapeType type = ShapeType::BOX;
    ColliderShape shape;
 
-   BodyHandle bodyHandle;
-
+   glm::vec3 localScale{ 1.0f };
    Pose localPose;
    Pose worldPose;
 

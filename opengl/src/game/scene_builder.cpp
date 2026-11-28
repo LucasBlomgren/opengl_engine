@@ -20,6 +20,9 @@ float SceneBuilder::randomRange(float start, float end) {
    return dist(this->rng);
 }
 
+//===============================================
+//        Lights
+//===============================================
 void SceneBuilder::toggleLightsState() {
    lightsState++;
    if (lightsState > 2)
@@ -36,9 +39,6 @@ void SceneBuilder::toggleDayNight() {
    setLights();
 }
 
-//----------------------------------
-//         Set Lights
-//----------------------------------
 void SceneBuilder::setLights() {
    lightManager.clearLights();
    lightManager.clearDirectionalLight();
@@ -90,9 +90,61 @@ void SceneBuilder::setLights() {
    }
 }
 
-//----------------------------------
+//===============================================
+//        Create Terrain
+//===============================================
+void SceneBuilder::createPhysicsTerrain()
+{
+   // upload mesh
+   physics::MeshGeometryDesc meshCollider;
+
+   for (Vertex& v : terrainData.vertices) {
+      meshCollider.vertices.push_back(v.position);
+   }
+
+   for (size_t i = 0; i < terrainData.indices.size(); i += 3) {
+      physics::FaceDesc faceDesc;
+      faceDesc.firstIndex = i;
+      faceDesc.vertexCount = 3;
+
+      meshCollider.faceIndices.push_back(terrainData.indices[i]);
+      meshCollider.faceIndices.push_back(terrainData.indices[i + 1]);
+      meshCollider.faceIndices.push_back(terrainData.indices[i + 2]);
+      meshCollider.faces.push_back(faceDesc);
+   }
+
+   physics::MeshHandle meshHandle =
+      physicsEngine.uploadMesh("Terrain", meshCollider);
+
+ 
+   // Create GameObject
+   GameObjectDesc desc;
+   desc.name = "Terrain";
+   desc.bodyType = physics::BodyType::Static;
+   desc.rootTransformHandle = world.createTransform();
+
+   SubPartDesc sub;
+   sub.localTransformHandle = world.createTransform();
+   sub.ShapeType = physics::ShapeType::MESH;
+   desc.parts.push_back(sub);
+
+   GameObjectHandle objH = world.createGameObject(desc);
+   GameObject* obj = world.getGameObject(objH);
+
+   // Create Mesh Collider
+   physics::ColliderDesc colliderDesc;
+   colliderDesc.shape = meshHandle;
+   colliderDesc.localPose = {};
+
+   // Attach Collider to GameObject's RigidBody
+   physics::ColliderHandle colliderH =
+      physicsEngine.createCollider(obj->rigidBodyHandle, colliderDesc);
+   
+}
+
+//===============================================
 //         Scene Creation
-//----------------------------------
+//===============================================
 void SceneBuilder::createScene(int sceneID, bool isPlayerMode, int amount)
 {
    if (isPlayerMode) {
@@ -127,16 +179,16 @@ void SceneBuilder::createScene(int sceneID, bool isPlayerMode, int amount)
    default: break;
    }
 
+   createPhysicsTerrain();
    physicsEngine.activateScene(terrainData.triangles);
-
    renderer.computeSceneBounds(*this);
 
    glcount::print();
 }
 
-//----------------------------------
+//===============================================
 //           Heightmap
-//----------------------------------
+//===============================================
 void SceneBuilder::generateFlatTerrain(
    glm::vec3 offset,
    int gridSizeX,
@@ -147,9 +199,7 @@ void SceneBuilder::generateFlatTerrain(
    const float startHeight = maxHeight * 0.5f;
    const float maxStep = maxHeight * 0.1f;
 
-   // -------------------------------------------------
    // Height map
-   // -------------------------------------------------
    std::vector<std::vector<float>> heightMap(
       gridSizeX + 1,
       std::vector<float>(gridSizeZ + 1)
@@ -187,10 +237,7 @@ void SceneBuilder::generateFlatTerrain(
 
    smoothHeightMap(heightMap, 0.5f, 150);
 
-
-   // -------------------------------------------------
    // Terrain data
-   // -------------------------------------------------
    std::vector<physics::Triangle>& triangles = terrainData.triangles;
    std::vector<Vertex>& vertices = terrainData.vertices;
    std::vector<uint32_t>& indices = terrainData.indices;
@@ -349,9 +396,9 @@ void SceneBuilder::smoothHeightMap(
    H = std::move(src);
 }
 
-//----------------------------------
+//===============================================
 //         Object rain
-//----------------------------------
+//===============================================
 void SceneBuilder::objectRain(float& current_time, glm::vec3& pos, int mode) {
    constexpr float interval = 1.0f / 15.0f;
    if (current_time - lastTime < interval)
@@ -397,85 +444,6 @@ void SceneBuilder::objectRain(float& current_time, glm::vec3& pos, int mode) {
          part.color = color / 255.0f;
          cube.parts.push_back(part);
          world.createGameObject(cube);
-
-         //// chair
-         //GameObjectDesc chair;
-         //chair.name = "Chair";
-         //glm::quat orientation = 
-         //    glm::angleAxis(glm::radians(0.0f), glm::vec3(1.0, 0.5, 0.0));
-         //glm::vec3 scale{ 2.0f };
-         //chair.rootTransformHandle = 
-         //    world.createTransform(spawnPos, orientation, scale);
-         //chair.bodyType = physics::BodyType::Dynamic;
-         //chair.mass = 2.0f;
-
-         //glm::vec3 color = glm::vec3(
-         //    static_cast<float>(rand()) / RAND_MAX,
-         //    static_cast<float>(rand()) / RAND_MAX,
-         //    static_cast<float>(rand()) / RAND_MAX
-         //);
-
-         //// seat
-         //SubPartDesc seat;
-         //seat.name = "Seat";
-         //glm::vec3 positionSeat = { 0,0,0 };
-         //glm::quat orientationSeat = 
-         //    glm::angleAxis(glm::radians(0.0f), glm::vec3(1.0, 0.5, 0.0));
-         //glm::vec3 scaleSeat{ 1.0f, 0.2f, 1.0f };
-         //seat.localTransformHandle = 
-         //    world.createTransform(positionSeat, orientationSeat, scaleSeat);
-         //seat.meshName = "cube";
-         //seat.textureName = "checker_magenta";
-         //seat.shaderName = "default";
-         //seat.color = color;
-         //seat.ShapeType = physics::ShapeType::BOX;
-         //chair.parts.push_back(seat);
-
-         //// backrest
-         //SubPartDesc backrest;
-         //backrest.name = "Backrest";
-         //glm::vec3 positionBackrest = { -0.4f, 0.6f, 0.0f };
-         //glm::quat orientationBackrest = 
-         //    glm::angleAxis(glm::radians(0.0f), glm::vec3(1.0, 0.5, 0.0));
-         //glm::vec3 scaleBackrest{ 0.2f, 1.0f, 1.0f };
-         //backrest.localTransformHandle = 
-         //    world.createTransform(
-         //        positionBackrest, 
-         //        orientationBackrest, 
-         //        scaleBackrest
-         //    );
-         //backrest.meshName = "cube";
-         //backrest.textureName = "checker_magenta";
-         //backrest.shaderName = "default";
-         //backrest.color = color;
-         //backrest.ShapeType = physics::ShapeType::BOX;
-         //chair.parts.push_back(backrest);
-
-         //// legs
-         //std::array<glm::vec3, 4> legPositions{
-         //    glm::vec3(-0.4f, -0.6f, -0.4f),
-         //    glm::vec3(0.4f, -0.6f, -0.4f),
-         //    glm::vec3(-0.4f, -0.6f, 0.4f),
-         //    glm::vec3(0.4f, -0.6f, 0.4f)
-         //};
-         //for (int i = 0; i < 4; i++) {
-         //    SubPartDesc leg;
-         //    leg.name = "Leg" + std::to_string(i);
-         //    glm::vec3 positionLeg = legPositions[i];
-         //    glm::quat orientationLeg = 
-         //        glm::angleAxis(glm::radians(0.0f), glm::vec3(1.0, 0.5, 0.0));
-         //    glm::vec3 scaleLeg{ 0.2f, 1.0f, 0.2f };
-         //    leg.localTransformHandle = 
-         //        world.createTransform(positionLeg, orientationLeg, scaleLeg);
-         //    leg.meshName = "cube";
-         //    leg.textureName = "checker_magenta";
-         //    leg.shaderName = "default";
-         //    leg.color = color;
-         //    leg.ShapeType = physics::ShapeType::BOX;
-         //    chair.parts.push_back(leg);
-         //}
-
-         //GameObjectHandle h = world.createGameObject(chair);
       }
       // spheres
       else if (mode == 1) {
@@ -500,9 +468,9 @@ void SceneBuilder::objectRain(float& current_time, glm::vec3& pos, int mode) {
    }
 }
 
-//----------------------------------
+//===============================================
 //         Block Pyramid
-//----------------------------------
+//===============================================
 void SceneBuilder::createBlockPyramid(
    const std::string& textureName,
    glm::vec3 color,
@@ -560,9 +528,9 @@ void SceneBuilder::createBlockPyramid(
    }
 }
 
-//----------------------------------
+//===============================================
 //         Sphere Pyramid
-//----------------------------------
+//===============================================
 void SceneBuilder::createSpherePyramid(
    const std::string& textureName,
    glm::vec3 color,
@@ -603,9 +571,9 @@ void SceneBuilder::createSpherePyramid(
    }
 }
 
-//----------------------------------
+//===============================================
 //         Brick Wall
-//----------------------------------
+//===============================================
 void SceneBuilder::createBrickWall(
    glm::vec3 startPos,
    int wallDirection,

@@ -47,65 +47,21 @@ physics::debug::Bvh copyBvh(const BVHTree& tree) {
 }
 }
 
-void Engine::renderDebugImmediate()
-{
-   for (const RigidBody& body : physicsStorage.bodyStorage().dense()) {
-      if (!body.colliderRef.isSingle())
-         continue;
+void Engine::renderDebugImmediate() {
+   //const glm::vec3 lineStart;
+   //const glm::vec3 lineEnd;
+   //uint32_t colorIndex;
+   //drawLine(lineStart, lineEnd, colorIndex);
+}
 
-      const Collider& collider =
-         physicsStorage.getCollider(body.colliderRef.single);
+const std::vector<BodyHandle>&
+Engine::getAwakeList() const {
+   return broadphaseManager.getAwakeList();
+}
 
-      const MeshHandle* meshH = std::get_if<MeshHandle>(&collider.shape);
-      if (!meshH || !physicsStorage.isAlive(*meshH))
-         continue;
-
-      const MeshShape& mesh = physicsStorage.getMesh(*meshH);
-
-      std::vector<internal::AABB> boxes;
-      boxes.reserve(mesh.faces.size());
-
-      for (const MeshFace& face : mesh.faces) {
-         glm::vec3 minimum(FLT_MAX);
-         glm::vec3 maximum(-FLT_MAX);
-
-         for (size_t i = 0; i < face.count; ++i) {
-            glm::vec3 vertex = mesh.vertices[mesh.faceIndices[face.start + i]];
-
-            glm::vec3 worldVertex = 
-               collider.worldPose.position + (collider.worldPose.orientation * vertex);
-
-            minimum = glm::min(minimum, worldVertex);
-            maximum = glm::max(maximum, worldVertex);
-         }
-
-         internal::AABB aabb;
-         aabb.min = minimum;
-         aabb.max = maximum;
-
-         boxes.push_back(aabb);
-      }
-
-      for (uint32_t i = 0; i < boxes.size(); ++i) {
-         const auto& aabb = boxes[i];
-         glm::vec3 p[8];
-
-         for (int j = 0; j < 8; ++j) {
-            p[j] = {
-               (j & 1) ? aabb.max.x : aabb.min.x,
-               (j & 2) ? aabb.max.y : aabb.min.y,
-               (j & 4) ? aabb.max.z : aabb.min.z
-            };
-         }
-
-         for (int j = 0; j < 8; ++j) {
-            for (int axis = 0; axis < 3; ++axis) {
-               if (!(j & (1 << axis))) 
-                  drawLine(p[j], p[j | (1 << axis)], i);
-            }
-         }
-      }
-   }
+physics::debug::StepPhase
+Engine::getDebugPhase() const {
+   return debugPhase;
 }
 
 physics::debug::Data Engine::getDebugData() const {
@@ -120,20 +76,8 @@ physics::debug::Data Engine::getDebugData() const {
    return debugData;
 }
 
-physics::debug::StepPhase
-Engine::getDebugPhase() const {
-   return debugPhase;
-}
-
-void Engine::updateBVHRenderData(
-   const physics::debug::BvhType& type,
-   bool update) {
-   broadphaseManager.updateBVHRenderData(type, update);
-}
-
 std::vector<physics::AABB>
-Engine::getDebugSweeps() const 
-{
+Engine::getDebugSweeps() const {
    const std::vector<internal::AABB>& aabbs = broadphaseManager.getBodySweptAABBs();
 
    static std::vector<physics::AABB> result;
@@ -147,6 +91,9 @@ Engine::getDebugSweeps() const
    return result;
 }
 
+//============================================
+//   Contacts
+//============================================
 std::vector<physics::debug::SpeculativeContact>
 Engine::getDebugSpeculativeContacts() const {
    std::vector<physics::debug::SpeculativeContact> result;
@@ -181,7 +128,7 @@ Engine::getDebugContacts() const
       debugContact.normal = contact.normal;
 
       // Compute the representative point and contact points
-      for (size_t index = 0; index < contact.numPoints; ++index) {
+      for (size_t index = 0; index < contact.points.size(); ++index) {
          const ContactPoint& point = contact.points[index];
 
          if (!point.wasUsedThisFrame) {
@@ -222,9 +169,13 @@ Engine::getDebugContacts() const
    return result;
 }
 
-const std::vector<BodyHandle>&
-Engine::getAwakeList() const {
-   return broadphaseManager.getAwakeList();
+//============================================
+//   BVH
+//============================================
+void Engine::updateBVHRenderData(
+   const physics::debug::BvhType& type,
+   bool update) {
+   broadphaseManager.updateBVHRenderData(type, update);
 }
 
 physics::debug::Bvh Engine::getDebugBvh(

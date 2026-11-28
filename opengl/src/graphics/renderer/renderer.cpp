@@ -349,7 +349,7 @@ void Renderer::render(
    // debug
    glBeginQuery(GL_TIME_ELAPSED, qDebug[writeIdx]);
 
-   physics->renderDebugImmediate();
+   //physics->renderDebugImmediate();
 
    debugRenderer.renderOverlayPass(
       *physics,

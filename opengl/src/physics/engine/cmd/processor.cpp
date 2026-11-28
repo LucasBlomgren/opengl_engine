@@ -683,22 +683,37 @@ void Processor::refreshBodyInertia(RigidBody& body)
       return;
    }
 
-   glm::vec3 inertiaScale{ 0.0f };
 
-   if (collider->type == ShapeType::SPHERE) {
-      const Sphere& sphere = std::get<Sphere>(collider->shape);
-      inertiaScale = glm::vec3(sphere.radius * 2.0f);
+   if (collider->type != ShapeType::HULL) {
+      body.calculateInverseInertia(
+         collider->type,
+         *collider
+      );
    }
-   else if (collider->type == ShapeType::BOX) {
-      const Box& box = std::get<Box>(collider->shape);
-      inertiaScale = box.localHalfExtents * 2.0f;
-   }
+   else {
+      // #TODO: quick hack for Hull=Cylinder inertia
+      const Hull& hull = std::get<Hull>(collider->shape);
+      const HullGeometry& geometry = physicsStorage.getHull(hull.geometry);
+      float height = geometry.localAABB.max.y - geometry.localAABB.min.y;
 
-   body.calculateInverseInertia(
-      collider->type,
-      *collider
-   );
-   body.updateInertiaWorld();
+      glm::vec3 center = geometry.localAABB.center();
+
+      float radiusSq = 0.0f;
+
+      for (const glm::vec3& vertex : geometry.vertices) {
+         float dx = vertex.x - center.x;
+         float dz = vertex.z - center.z;
+
+         radiusSq = std::max(radiusSq, dx * dx + dz * dz);
+      }
+
+      float radius = std::sqrt(radiusSq);
+
+      body.inertiaCylinder(radius, height);
+
+      body.invInertiaWorld = body.invInertiaLocal;
+      body.updateInertiaWorld();
+   }
 }
 
 void Processor::refreshBodySpatialState(
@@ -726,9 +741,22 @@ void Processor::refreshBodySpatialState(
       [&](ColliderHandle colliderH) {
          Collider& collider = physicsStorage.getCollider(colliderH);
 
-         collider.updateWorldPose(body.pose);
-         collider.updateShape();
-         collider.rebuildAABB();
+         if (collider.type == ShapeType::MESH) {
+            MeshHandle meshH = std::get<MeshHandle>(collider.shape);
+            const MeshShape& mesh = physicsStorage.getMesh(meshH);
+
+            collider.transformLocalAABB(mesh.rootAABB);
+         }
+         else if (collider.type == ShapeType::HULL) {
+            const Hull& hull = std::get<Hull>(collider.shape);
+            const HullGeometry& geometry =
+               physicsStorage.getHull(hull.geometry);
+
+            collider.transformLocalAABB(geometry.localAABB);
+         }
+         else {
+            collider.rebuildAABB();
+         }
 
          const AABB& aabb = collider.getAABB();
 

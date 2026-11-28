@@ -1,6 +1,13 @@
 #include "pch.h"
 #include "collision_manifold.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include <utility>
+#include <vector>
+
 namespace physics::internal {
 
 namespace {
@@ -63,8 +70,8 @@ RigidBody* getReferenceBody(Contact& contact) {
 Contact* CollisionManifold::boxBox(
    Contact& contact,
    std::unordered_map<size_t, Contact>& cache,
-   SAT::Result& satResult
-) {
+   SAT::Result& satResult)
+{
    ContactRuntime& rt = contact.runtimeData;
    Collider* colliderA = rt.colliderA;
    Collider* colliderB = rt.colliderB;
@@ -72,7 +79,7 @@ Contact* CollisionManifold::boxBox(
    const float linearSlop = 0.001f;
    const float k_tol = 0.1f * linearSlop;
 
-   contact.clearPoints();
+   contact.points.clear();
    contact.objBisReference =
       (satResult.separationB > satResult.separationA + k_tol);
 
@@ -115,46 +122,39 @@ Contact* CollisionManifold::boxBox(
 
    clipPoints(
       contact.referenceFace,
-      contact.incidentFace, 4,
+      contact.incidentFace,
+      static_cast<int>(contact.incidentFace.size()),
       contact.referenceFaceNormal
    );
 
    RigidBody* referenceBody = getReferenceBody(contact);
 
-   std::array<ContactPoint, MaxClippedPoints> candidates{};
-   uint32_t candidateCount = 0;
+   std::vector<ContactPoint> candidates;
+   candidates.reserve(clippedPoints.size());
 
-   for (uint32_t i = 0; i < clippedPointCount; ++i) {
+   for (const glm::vec3& point : clippedPoints) {
       ContactPoint cp{};
-      cp.worldPos = clippedPoints[i];
-      cp.depth = -glm::dot(
-         clippedPoints[i] - contact.referenceFace[0],
-         contact.referenceFaceNormal
+      cp.worldPos = point;
+      cp.depth = computePenetrationDepth(
+         point, contact.referenceFace, contact.referenceFaceNormal
       );
       cp.localPos = worldToBodyLocalPoint(*referenceBody, cp.worldPos);
-
-      candidates[candidateCount++] = cp;
+      candidates.push_back(cp);
    }
 
    contact.normal = satResult.normal;
 
-   if (candidateCount <= MaxContactPoints) {
-      for (uint32_t i = 0; i < candidateCount; ++i) {
-         contact.addPoint(candidates[i]);
-      }
+   if (candidates.size() <= MaxContactPoints) {
+      contact.points.insert(
+         contact.points.end(), candidates.begin(), candidates.end()
+      );
    }
    else {
-      // #TODO: Manifold: different points are chosen different frames, 
-      // causing solver instability, maybe add some temporal coherence 
-      // to point selection?
-      // like remembering which points were chosen last frame and 
-      // prefer those if they are still valid (within some tolerance), 
-      // or add some bias towards points with deeper penetration depth
-      contactPointReduction(contact, candidates, candidateCount);
+      // TODO: Prefer stable contact points across frames when possible.
+      contactPointReduction(contact, candidates);
    }
 
    contact.hashKey = generateKey(colliderA->id, colliderB->id);
-
    return integrateContact(cache, contact);
 }
 
@@ -164,9 +164,9 @@ Contact* CollisionManifold::boxBox(
 Contact* CollisionManifold::boxSphere(
    Contact& contact,
    std::unordered_map<size_t, Contact>& cache,
-   SAT::Result& satResult
-) {
-   contact.clearPoints();
+   SAT::Result& satResult)
+{
+   contact.points.clear();
    contact.normal = satResult.normal;
 
    RigidBody* referenceBody = getReferenceBody(contact);
@@ -176,7 +176,7 @@ Contact* CollisionManifold::boxSphere(
    cp.depth = satResult.depth;
    cp.localPos = worldToBodyLocalPoint(*referenceBody, cp.worldPos);
 
-   contact.addPoint(cp);
+   contact.points.push_back(cp);
 
    contact.hashKey = generateKey(
       contact.runtimeData.colliderA->id,
@@ -186,30 +186,102 @@ Contact* CollisionManifold::boxSphere(
    return integrateContact(cache, contact);
 }
 
+//==================================================
+// Box-Hull collision
+//==================================================
+Contact* CollisionManifold::boxHull(
+   Contact& contact,
+   std::unordered_map<size_t, Contact>& cache,
+   SAT::Result& satResult)
+{
+   contact.points.clear();
+   contact.normal = satResult.normal;
+
+   // Box always A, Hull always B
+   ContactRuntime& rt = contact.runtimeData;
+   Collider* colliderA = rt.colliderA;
+   Collider* colliderB = rt.colliderB;
+
+   // Box is reference face
+   selectOOBBCollisionRefFaceAndNormal(
+      colliderA,
+      colliderA->worldPose,
+      colliderA->transformCache,
+      satResult.normal,
+      contact.referenceFace,
+      contact.referenceFaceNormal
+   );
+
+   // Hull is incident face
+   Hull& hull = std::get<Hull>(colliderB->shape);
+   glm::vec3 outNormal{ 0.0f };
+   selectFace(
+      -contact.normal,
+      colliderB->transformCache,
+      colliderB->worldPose,
+      storage->getHull(hull.geometry),
+      contact.incidentFace,
+      outNormal // not used
+   );
+
+   clipPoints(
+      contact.referenceFace,
+      contact.incidentFace,
+      static_cast<int>(contact.incidentFace.size()),
+      contact.referenceFaceNormal
+   );
+
+   RigidBody* referenceBody = rt.bodyA;
+
+   std::vector<ContactPoint> candidates;
+   candidates.reserve(clippedPoints.size());
+
+   for (const glm::vec3& point : clippedPoints) {
+      ContactPoint cp{};
+      cp.worldPos = point;
+      cp.depth = computePenetrationDepth(
+         point, contact.referenceFace, contact.referenceFaceNormal
+      );
+      cp.localPos = worldToBodyLocalPoint(*referenceBody, cp.worldPos);
+      candidates.push_back(cp);
+   }
+
+   contact.normal = satResult.normal;
+
+   if (candidates.size() <= MaxContactPoints) {
+      contact.points.insert(
+         contact.points.end(), candidates.begin(), candidates.end()
+      );
+   }
+   else {
+      // TODO: Prefer stable contact points across frames when possible.
+      contactPointReduction(contact, candidates);
+   }
+
+   contact.hashKey = generateKey(colliderA->id, colliderB->id);
+   return integrateContact(cache, contact);
+}
+
 //===================================================
 // Box-Mesh collision
 //===================================================
 Contact* CollisionManifold::boxMesh(
    Contact& contact,
    std::unordered_map<size_t, Contact>& cache,
-   std::vector<SAT::Result>& allResults
-) {
+   std::vector<SAT::Result>& allResults)
+{
    if (allResults.empty())
       return nullptr;
 
    ContactRuntime& rt = contact.runtimeData;
    Collider* colliderA = rt.colliderA;
 
-   contact.clearPoints();
+   contact.points.clear();
+   meshCandidates.clear();
+   meshCandidates.reserve(MaxMeshContactCandidates);
+   contact.normal = allResults.front().normal;
 
-   meshCandidateCount = 0;
-   furthestCandidateCount = 0;
-   selectedCandidateCount = 0;
-
-   for (int resultIndex = 0;
-      resultIndex < static_cast<int>(allResults.size());
-      ++resultIndex)
-   {
+   for (size_t resultIndex = 0; resultIndex < allResults.size(); ++resultIndex) {
       const SAT::Result& satResult = allResults[resultIndex];
 
       selectOOBBCollisionRefFaceAndNormal(
@@ -222,59 +294,50 @@ Contact* CollisionManifold::boxMesh(
       );
 
       contact.incidentFace = {
-          satResult.tri_ptr->vertices[0],
-          satResult.tri_ptr->vertices[1],
-          satResult.tri_ptr->vertices[2],
-          glm::vec3(0.0f)
+         satResult.tri_ptr->vertices[0],
+         satResult.tri_ptr->vertices[1],
+         satResult.tri_ptr->vertices[2]
       };
 
       clipPoints(
          contact.referenceFace,
          contact.incidentFace,
-         3,
+         static_cast<int>(contact.incidentFace.size()),
          contact.referenceFaceNormal
       );
 
-      for (uint32_t i = 0; i < clippedPointCount; ++i) {
-         if (meshCandidateCount >= meshCandidates.size()) {
+      for (const glm::vec3& point : clippedPoints) {
+         if (meshCandidates.size() >= MaxMeshContactCandidates)
             break;
-         }
 
          MeshContactCandidate candidate{};
-         candidate.worldPos = clippedPoints[i];
+         candidate.worldPos = point;
          candidate.depth = computePenetrationDepth(
-            clippedPoints[i],
-            contact.referenceFace,
-            contact.referenceFaceNormal
+            point, contact.referenceFace, contact.referenceFaceNormal
          );
-         candidate.sourceIndex = resultIndex;
-
-         meshCandidates[meshCandidateCount++] = candidate;
+         candidate.sourceIndex = static_cast<int>(resultIndex);
+         meshCandidates.push_back(candidate);
       }
 
-      if (meshCandidateCount >= meshCandidates.size()) {
+      if (meshCandidates.size() >= MaxMeshContactCandidates)
          break;
-      }
    }
 
-   if (meshCandidateCount == 0)
+   if (meshCandidates.empty())
       return nullptr;
 
    pickFourFurthestPoints();
 
    RigidBody* referenceBody = contact.runtimeData.bodyA;
-
-   for (uint32_t i = 0; i < furthestCandidateCount; ++i) {
+   for (const MeshContactCandidate& candidate : furthestCandidates) {
       ContactPoint cp{};
-      cp.worldPos = furthestCandidates[i].worldPos;
-      cp.depth = furthestCandidates[i].depth;
+      cp.worldPos = candidate.worldPos;
+      cp.depth = candidate.depth;
       cp.localPos = worldToBodyLocalPoint(*referenceBody, cp.worldPos);
-
-      contact.addPoint(cp);
+      contact.points.push_back(cp);
    }
 
-   contact.hashKey = generateKey(colliderA->id, allResults[0].tri_ptr->id);
-
+   contact.hashKey = generateKey(colliderA->id, allResults.front().tri_ptr->id);
    return integrateContact(cache, contact);
 }
 
@@ -284,13 +347,13 @@ Contact* CollisionManifold::boxMesh(
 Contact* CollisionManifold::sphereSphere(
    Contact& contact,
    std::unordered_map<size_t, Contact>& cache,
-   SAT::Result& satResult
-) {
+   SAT::Result& satResult)
+{
    ContactRuntime& rt = contact.runtimeData;
    Collider* colliderA = rt.colliderA;
    Collider* colliderB = rt.colliderB;
 
-   contact.clearPoints();
+   contact.points.clear();
    contact.normal = satResult.normal;
 
    RigidBody* referenceBody = getReferenceBody(contact);
@@ -303,10 +366,9 @@ Contact* CollisionManifold::sphereSphere(
    cp.speculative = (satResult.hitType == SAT::HitType::Speculative);
    cp.separation = satResult.separation;
    cp.toi = satResult.toi;
-   contact.addPoint(cp);
+   contact.points.push_back(cp);
 
    contact.hashKey = generateKey(colliderA->id, colliderB->id);
-
    return integrateContact(cache, contact);
 }
 
@@ -324,88 +386,152 @@ Contact* CollisionManifold::sphereMesh(
    ContactRuntime& rt = contact.runtimeData;
    Collider* colliderA = rt.colliderA;
 
-   contact.clearPoints();
+   contact.points.clear();
+   meshCandidates.clear();
+   meshCandidates.reserve(MaxMeshContactCandidates);
+   contact.normal = allResults.front().normal;
 
-   meshCandidateCount = 0;
-   furthestCandidateCount = 0;
-   selectedCandidateCount = 0;
-
-   // Om caller inte redan sätter contact.normal, är detta säkrare.
-   contact.normal = allResults[0].normal;
-
-   for (int i = 0; i < static_cast<int>(allResults.size()); ++i) {
-      if (meshCandidateCount >= meshCandidates.size()) {
+   for (size_t i = 0; i < allResults.size(); ++i) {
+      if (meshCandidates.size() >= MaxMeshContactCandidates)
          break;
-      }
 
       MeshContactCandidate candidate{};
       candidate.worldPos = allResults[i].point;
       candidate.depth = allResults[i].depth;
-      candidate.sourceIndex = i;
-
-      meshCandidates[meshCandidateCount++] = candidate;
+      candidate.sourceIndex = static_cast<int>(i);
+      meshCandidates.push_back(candidate);
    }
 
-   if (meshCandidateCount == 0)
+   if (meshCandidates.empty())
       return nullptr;
 
    pickFourFurthestPoints();
 
    RigidBody* referenceBody = contact.runtimeData.bodyA;
-
-   for (uint32_t i = 0; i < furthestCandidateCount; ++i) {
+   for (const MeshContactCandidate& candidate : furthestCandidates) {
       ContactPoint cp{};
-      cp.worldPos = furthestCandidates[i].worldPos;
-      cp.depth = furthestCandidates[i].depth;
+      cp.worldPos = candidate.worldPos;
+      cp.depth = candidate.depth;
       cp.localPos = worldToBodyLocalPoint(*referenceBody, cp.worldPos);
-
-      contact.addPoint(cp);
+      contact.points.push_back(cp);
    }
 
-   contact.hashKey = generateKey(colliderA->id, allResults[0].tri_ptr->id);
+   contact.hashKey = generateKey(colliderA->id, allResults.front().tri_ptr->id);
+   return integrateContact(cache, contact);
+}
 
+//==================================================
+// Box-Hull collision
+//==================================================
+Contact* CollisionManifold::hullHull(
+   Contact& contact,
+   std::unordered_map<size_t, Contact>& cache,
+   SAT::Result& satResult)
+{
+   contact.points.clear();
+   contact.normal = satResult.normal;
+
+   ContactRuntime& rt = contact.runtimeData;
+   Collider* colliderA = rt.colliderA;
+   Collider* colliderB = rt.colliderB;
+
+   // reference face
+   Hull& A = std::get<Hull>(colliderB->shape);
+   selectFace(
+      contact.normal,
+      colliderA->transformCache,
+      colliderA->worldPose,
+      storage->getHull(A.geometry),
+      contact.referenceFace,
+      contact.referenceFaceNormal
+   );
+
+   // incident face
+   Hull& B = std::get<Hull>(colliderB->shape);
+   glm::vec3 outNormal{ 0.0f };
+   selectFace(
+      -contact.normal,
+      colliderB->transformCache,
+      colliderB->worldPose,
+      storage->getHull(B.geometry),
+      contact.incidentFace,
+      outNormal // not used
+   );
+
+   clipPoints(
+      contact.referenceFace,
+      contact.incidentFace,
+      static_cast<int>(contact.incidentFace.size()),
+      contact.referenceFaceNormal
+   );
+
+   RigidBody* referenceBody = rt.bodyA;
+
+   std::vector<ContactPoint> candidates;
+   candidates.reserve(clippedPoints.size());
+
+   for (const glm::vec3& point : clippedPoints) {
+      ContactPoint cp{};
+      cp.worldPos = point;
+      cp.depth = computePenetrationDepth(
+         point, contact.referenceFace, contact.referenceFaceNormal
+      );
+      cp.localPos = worldToBodyLocalPoint(*referenceBody, cp.worldPos);
+      candidates.push_back(cp);
+   }
+
+   contact.normal = satResult.normal;
+
+   if (candidates.size() <= MaxContactPoints) {
+      contact.points.insert(
+         contact.points.end(), candidates.begin(), candidates.end()
+      );
+   }
+   else {
+      // TODO: Prefer stable contact points across frames when possible.
+      contactPointReduction(contact, candidates);
+   }
+
+   contact.hashKey = generateKey(colliderA->id, colliderB->id);
    return integrateContact(cache, contact);
 }
 
 //===================================================
 // Helper function for contact generation
 //===================================================
-void CollisionManifold::pickFourFurthestPoints() {
-   furthestCandidateCount = 0;
+void CollisionManifold::pickFourFurthestPoints()
+{
+   furthestCandidates.clear();
+   selectedCandidateIndices.clear();
 
-   if (meshCandidateCount == 0)
+   if (meshCandidates.empty())
       return;
 
-   if (meshCandidateCount <= MaxContactPoints) {
-      for (uint32_t i = 0; i < meshCandidateCount; ++i) {
-         furthestCandidates[furthestCandidateCount++] = meshCandidates[i];
-      }
+   if (meshCandidates.size() <= MaxContactPoints) {
+      furthestCandidates = meshCandidates;
       return;
    }
 
-   // seed deterministiskt med första kandidaten (se TODO om temporal koherens)
-   selectedCandidateCount = 0;
-   selectedCandidateIndices[selectedCandidateCount++] = 0;
+   // Start deterministically with the first candidate.
+   selectedCandidateIndices.push_back(0);
 
-   for (uint32_t i = 1; i < MaxContactPoints; ++i) {
+   for (uint32_t i = 1; i < MaxContactPoints; ++i)
       addFurthestPoint();
-   }
 
-   for (uint32_t k = 0; k < selectedCandidateCount; ++k) {
-      furthestCandidates[furthestCandidateCount++] =
-         meshCandidates[selectedCandidateIndices[k]];
-   }
+   for (int idx : selectedCandidateIndices)
+      furthestCandidates.push_back(meshCandidates[idx]);
 }
 
-void CollisionManifold::addFurthestPoint() {
+void CollisionManifold::addFurthestPoint()
+{
    int bestIdx = -1;
    float bestDist = std::numeric_limits<float>::lowest();
 
-   for (uint32_t i = 0; i < meshCandidateCount; ++i) {
+   for (uint32_t i = 0; i < meshCandidates.size(); ++i) {
       bool alreadyAdded = false;
 
-      for (uint32_t j = 0; j < selectedCandidateCount; ++j) {
-         if (static_cast<int>(i) == selectedCandidateIndices[j]) {
+      for (int selectedIdx : selectedCandidateIndices) {
+         if (static_cast<int>(i) == selectedIdx) {
             alreadyAdded = true;
             break;
          }
@@ -416,18 +542,13 @@ void CollisionManifold::addFurthestPoint() {
 
       float shortestDist = std::numeric_limits<float>::max();
 
-      for (uint32_t j = 0; j < selectedCandidateCount; ++j) {
-         int selectedIdx = selectedCandidateIndices[j];
-
+      for (int selectedIdx : selectedCandidateIndices) {
          glm::vec3 diff =
             meshCandidates[i].worldPos -
             meshCandidates[selectedIdx].worldPos;
 
          float dist2 = glm::dot(diff, diff);
-
-         if (dist2 < shortestDist) {
-            shortestDist = dist2;
-         }
+         shortestDist = std::min(shortestDist, dist2);
       }
 
       if (shortestDist > bestDist) {
@@ -437,7 +558,55 @@ void CollisionManifold::addFurthestPoint() {
    }
 
    if (bestIdx >= 0) {
-      selectedCandidateIndices[selectedCandidateCount++] = bestIdx;
+      selectedCandidateIndices.push_back(bestIdx);
+   }
+}
+
+//============================================================================
+//  Select Face for MeshGeometry (Hull/Mesh)
+//============================================================================
+void CollisionManifold::selectFace(
+   const glm::vec3& normal,
+   ColliderTransformCache& transformCache,
+   const Pose& pose,
+   MeshGeometry& geometry,
+   std::vector<glm::vec3>& outFace,
+   glm::vec3& outNormal) 
+{
+   // Select the most aligned box face in local space.
+   const glm::vec3 rotatedNormal = glm::vec3(
+      transformCache.getInvModelMatrix(pose) * glm::vec4(normal, 0.0f)
+   );
+
+   float mostAligned = -FLT_MAX;
+   uint32_t chosenFaceIdx = 0;
+   for (size_t i = 0; i < geometry.faces.size(); i++) {
+      glm::vec3& faceNormal = geometry.faces[i].normal;
+      
+      float amountAligned = glm::dot(rotatedNormal, faceNormal);
+      if (amountAligned > mostAligned) {
+         mostAligned = amountAligned;
+         chosenFaceIdx = i;
+      }
+   }
+
+   const MeshFace& face = geometry.faces[chosenFaceIdx];
+
+   // Rotate selected face normal to world space.
+   outNormal = pose.orientation * face.normal;
+
+   // Transform selected face vertices to world space.
+   outFace.clear();
+   outFace.reserve(face.count);
+
+   for (size_t i = 0; i < face.count; i++) {
+      uint32_t vertexIdx = geometry.faceIndices[face.start + i];
+
+      const glm::vec3& localVertex = geometry.vertices[vertexIdx];
+
+      outFace.push_back(
+         pose.orientation * localVertex + pose.position
+      );
    }
 }
 
@@ -449,48 +618,41 @@ void CollisionManifold::selectOOBBCollisionRefFaceAndNormal(
    const Pose& pose,
    ColliderTransformCache& transformCache,
    const glm::vec3& normal,
-   std::array<glm::vec3, 4>& outFace,
+   std::vector<glm::vec3>& outFace,
    glm::vec3& outNormal)
 {
    const Box& box = std::get<Box>(collider->shape);
 
-   // rotate the contact normal into the box's local space
-   const glm::vec3& rotated = transformCache.getInvModelMatrix(collider->worldPose) * glm::vec4(normal, 0.0f);
-   glm::vec3 absN = glm::abs(rotated);
+   // Select the most aligned box face in local space.
+   const glm::vec3 rotated = glm::vec3(
+      transformCache.getInvModelMatrix(pose) * glm::vec4(normal, 0.0f)
+   );
+   const glm::vec3 absN = glm::abs(rotated);
 
-   // choose the face whose normal is most aligned with 
-   // the contact normal (in local space)
-   std::array<glm::vec3, 4> localFace;
-
+   FaceId faceId;
    if (absN.x >= absN.y && absN.x >= absN.z) {
-      localFace = (rotated.x > 0) 
-         ? box.getLocalFace(FaceId::MaxX)
-         : box.getLocalFace(FaceId::MinX);
+      faceId = (rotated.x > 0) ? FaceId::MaxX : FaceId::MinX;
    }
    else if (absN.y >= absN.x && absN.y >= absN.z) {
-      localFace = (rotated.y > 0) 
-         ? box.getLocalFace(FaceId::MaxY)
-         : box.getLocalFace(FaceId::MinY);
+      faceId = (rotated.y > 0) ? FaceId::MaxY : FaceId::MinY;
    }
    else {
-      localFace = (rotated.z > 0) 
-         ? box.getLocalFace(FaceId::MaxZ)
-         : box.getLocalFace(FaceId::MinZ);
+      faceId = (rotated.z > 0) ? FaceId::MaxZ : FaceId::MinZ;
    }
 
-   // transform the four local face vertices to world space 
-   // using the box's model matrix 
-   glm::mat3 M3 = glm::mat3(transformCache.getModelMatrix(collider->worldPose));
-   glm::vec3 T3 = glm::vec3(transformCache.getModelMatrix(collider->worldPose)[3]);
+   // getLocalFace() may return an array internally, but all our storage is vector.
+   const auto localFace = box.getLocalFace(faceId);
+   const glm::mat4 model = transformCache.getModelMatrix(pose);
+   const glm::mat3 M3(model);
+   const glm::vec3 T3(model[3]);
 
-   for (int i = 0; i < localFace.size(); i++) {
-      outFace[i] = M3 * localFace[i] + T3;
-   }
+   outFace.clear();
+   outFace.reserve(localFace.size());
+   for (const glm::vec3& v : localFace)
+      outFace.push_back(M3 * v + T3);
 
-   // compute the face normal in world space using the 
-   // cross product of two edges of the face
-   glm::vec3 e0 = outFace[1] - outFace[0];
-   glm::vec3 e1 = outFace[2] - outFace[0];
+   const glm::vec3 e0 = outFace[1] - outFace[0];
+   const glm::vec3 e1 = outFace[2] - outFace[0];
    outNormal = glm::normalize(glm::cross(e0, e1));
 }
 
@@ -502,42 +664,34 @@ void CollisionManifold::selectOOBBCollisionIncidentFace(
    const Pose& pose,
    ColliderTransformCache& transformCache,
    const glm::vec3& normal,
-   std::array<glm::vec3, 4>& outFace)
+   std::vector<glm::vec3>& outFace)
 {
    const Box& box = std::get<Box>(collider->shape);
 
-   // rotate the contact normal into the box's local space
-   glm::vec3 rotated = transformCache.getInvRotationMatrix(collider->worldPose) * normal;
-   glm::vec3 absN = glm::abs(rotated);
+   const glm::vec3 rotated =
+      transformCache.getInvRotationMatrix(pose) * normal;
+   const glm::vec3 absN = glm::abs(rotated);
 
-   // choose the face whose normal is most aligned with 
-   // the contact normal (in local space)
-   std::array<glm::vec3, 4> localFace;
-
+   FaceId faceId;
    if (absN.x >= absN.y && absN.x >= absN.z) {
-      localFace = (rotated.x > 0)
-         ? box.getLocalFace(FaceId::MaxX)
-         : box.getLocalFace(FaceId::MinX);
+      faceId = (rotated.x > 0) ? FaceId::MaxX : FaceId::MinX;
    }
    else if (absN.y >= absN.x && absN.y >= absN.z) {
-      localFace = (rotated.y > 0)
-         ? box.getLocalFace(FaceId::MaxY)
-         : box.getLocalFace(FaceId::MinY);
+      faceId = (rotated.y > 0) ? FaceId::MaxY : FaceId::MinY;
    }
    else {
-      localFace = (rotated.z > 0)
-         ? box.getLocalFace(FaceId::MaxZ)
-         : box.getLocalFace(FaceId::MinZ);
+      faceId = (rotated.z > 0) ? FaceId::MaxZ : FaceId::MinZ;
    }
 
-   // transform the four local face vertices to world space 
-   // using the box's model matrix (which includes rotation and scale)
-   glm::mat3 M3 = glm::mat3(transformCache.getModelMatrix(collider->worldPose));
-   glm::vec3 T3 = glm::vec3(transformCache.getModelMatrix(collider->worldPose)[3]);
+   const auto localFace = box.getLocalFace(faceId);
+   const glm::mat4 model = transformCache.getModelMatrix(pose);
+   const glm::mat3 M3(model);
+   const glm::vec3 T3(model[3]);
 
-   for (int i = 0; i < localFace.size(); i++) {
-      outFace[i] = M3 * localFace[i] + T3;
-   }
+   outFace.clear();
+   outFace.reserve(localFace.size());
+   for (const glm::vec3& v : localFace)
+      outFace.push_back(M3 * v + T3);
 }
 
 //===================================================================
@@ -545,116 +699,105 @@ void CollisionManifold::selectOOBBCollisionIncidentFace(
 // face's side planes
 //===================================================================
 void CollisionManifold::clipPoints(
-   const std::array<glm::vec3, 4>& referenceFace,
-   const std::array<glm::vec3, 4>& incidentFace,
+   const std::vector<glm::vec3>& referenceFace,
+   const std::vector<glm::vec3>& incidentFace,
    int incidentCount,
    const glm::vec3& referenceFaceNormal)
 {
+   clippedPoints.clear();
+   clippedPointCount = 0;
+   contactPoints.clear();
+   nextContactPoints.clear();
+   clippingStatus.clear();
+
+   if (referenceFace.size() < 3 || incidentCount < 3 ||
+      static_cast<size_t>(incidentCount) > incidentFace.size())
+      return;
+
    createClippingPlanes(referenceFace, referenceFaceNormal);
 
-   clippedPointCount = 0;
+   // Reserve only: push_back below increases size; no indexing into empty vectors.
+   contactPoints.reserve(MaxClippedPoints);
+   nextContactPoints.reserve(MaxClippedPoints);
+   clippedPoints.reserve(MaxClippedPoints);
+   clippingStatus.reserve(MaxClippedPoints);
 
-   for (int i = 0; i < incidentCount; i++) {
-      contactPoints[i] = incidentFace[i];
-   }
-
-   int counter = incidentCount;
+   contactPoints.insert(
+      contactPoints.end(), incidentFace.begin(),
+      incidentFace.begin() + incidentCount
+   );
 
    for (const Plane& plane : clippingPlanes) {
-      for (int i = 0; i < counter; i++) {
-         clippingStatus[i] = isPointInsidePlane(
-            contactPoints[i],
-            plane.normal,
-            plane.point,
-            1e-2f
-         );
+      if (contactPoints.empty())
+         break;
+
+      clippingStatus.clear();
+      for (const glm::vec3& point : contactPoints) {
+         clippingStatus.push_back(isPointInsidePlane(
+            point, plane.normal, plane.point, 1e-2f
+         ));
       }
 
-      int oldCounter = counter;
-      counter = 0;
+      nextContactPoints.clear();
 
-      auto pushNext = [&](const glm::vec3& p) {
-         nextContactPoints[counter++] = p;
-         };
-
-      for (int i = 0; i < oldCounter; i++) {
-         int nextIndex = (i + 1) % oldCounter;
+      for (size_t i = 0; i < contactPoints.size(); ++i) {
+         const size_t nextIndex = (i + 1) % contactPoints.size();
 
          bool validClip = true;
          glm::vec3 clippedPoint{};
 
          if (!clippingStatus[i] && clippingStatus[nextIndex]) {
             getIntersectionPoint(
-               contactPoints[i],
-               contactPoints[nextIndex],
-               plane,
-               clippedPoint,
-               validClip
+               contactPoints[i], contactPoints[nextIndex],
+               plane, clippedPoint, validClip
             );
-
             if (validClip)
-               pushNext(clippedPoint);
+               nextContactPoints.push_back(clippedPoint);
 
-            pushNext(contactPoints[nextIndex]);
+            nextContactPoints.push_back(contactPoints[nextIndex]);
          }
          else if (clippingStatus[i] && clippingStatus[nextIndex]) {
-            pushNext(contactPoints[nextIndex]);
+            nextContactPoints.push_back(contactPoints[nextIndex]);
          }
          else if (clippingStatus[i] && !clippingStatus[nextIndex]) {
             getIntersectionPoint(
-               contactPoints[i],
-               contactPoints[nextIndex],
-               plane,
-               clippedPoint,
-               validClip
+               contactPoints[i], contactPoints[nextIndex],
+               plane, clippedPoint, validClip
             );
-
             if (validClip)
-               pushNext(clippedPoint);
+               nextContactPoints.push_back(clippedPoint);
          }
       }
 
-      std::swap(contactPoints, nextContactPoints);
-
-      if (counter == 0)
-         break;
+      contactPoints.swap(nextContactPoints);
    }
 
-   for (int i = 0; i < counter; i++) {
+   for (const glm::vec3& point : contactPoints) {
       if (isPointInsidePlane(
-         contactPoints[i],
-         referenceFaceNormal,
-         referenceFace[0],
-         1e-2f))
+         point, referenceFaceNormal, referenceFace[0], 1e-2f))
       {
-         clippedPoints[clippedPointCount++] = contactPoints[i];
+         clippedPoints.push_back(point);
       }
    }
+
+   clippedPointCount = static_cast<uint32_t>(clippedPoints.size());
 }
 
 //============================================================================
 // Sutherland-Hodgman clipping helper functions
 //============================================================================
 void CollisionManifold::createClippingPlanes(
-   const std::array<glm::vec3, 4>& face,
+   const std::vector<glm::vec3>& face,
    const glm::vec3& faceNormal)
 {
-   // #TODO: Manifold: Använda FaceCenter för point on plane i stället för face[i]. 
-   // Pga precision.
-   // T.ex: float depth = dot(n, contactPoint - planePoint); 
-   // (depth per contact point)
-   // Face center är mer stabilt än ett hörn för det swappar inte 
-   // mellan frames.
-   // Face center kommer också vara on average närmare fler antal 
-   // contact points än ett hörn.
-   // Detta minskar risken för jitter vid kontaktpunkter nära plan.
+   // TODO: Consider the face center as plane point for numerical stability.
+   clippingPlanes.clear();
+   clippingPlanes.reserve(face.size());
 
-   // create clipping planes
-   for (int i = 0; i < face.size(); i++) {
-      glm::vec3 edge = face[i] - face[(i + 1) % face.size()];
-      glm::vec3 planeNormal = glm::cross(faceNormal, edge);
-
-      this->clippingPlanes[i] = Plane(planeNormal, face[i]);
+   for (size_t i = 0; i < face.size(); ++i) {
+      const glm::vec3 edge = face[i] - face[(i + 1) % face.size()];
+      const glm::vec3 planeNormal = glm::cross(faceNormal, edge);
+      clippingPlanes.push_back(Plane{ planeNormal, face[i] });
    }
 }
 
@@ -702,141 +845,124 @@ bool CollisionManifold::isPointInsidePlane(
 //=================================================================
 void CollisionManifold::contactPointReduction(
    Contact& contact,
-   const std::array<ContactPoint, MaxClippedPoints>& candidates,
-   uint32_t candidateCount)
+   const std::vector<ContactPoint>& candidates)
 {
-   glm::vec3 normal = contact.referenceFaceNormal;
+   contact.points.clear();
+   if (candidates.empty())
+      return;
 
-   std::array<int, MaxContactPoints> chosen{};
-   uint32_t chosenCount = 0;
+   const glm::vec3 normal = contact.referenceFaceNormal;
+
+   std::vector<int> chosen;
+   chosen.reserve(MaxContactPoints);
 
    auto alreadyChosen = [&](int idx) {
-      for (uint32_t i = 0; i < chosenCount; ++i) {
-         if (chosen[i] == idx)
+      for (int selected : chosen) {
+         if (selected == idx)
             return true;
       }
       return false;
       };
 
    auto addChosen = [&](int idx) {
-      if (idx < 0)
-         return;
-
-      if (alreadyChosen(idx))
-         return;
-
-      chosen[chosenCount++] = idx;
+      if (idx >= 0 && !alreadyChosen(idx))
+         chosen.push_back(idx);
       };
 
    auto pickFarthestUnusedFrom = [&](const glm::vec3& fromPoint) {
       int bestIdx = -1;
       float bestDist = std::numeric_limits<float>::lowest();
 
-      for (uint32_t i = 0; i < candidateCount; ++i) {
+      for (size_t i = 0; i < candidates.size(); ++i) {
          if (alreadyChosen(static_cast<int>(i)))
             continue;
 
-         float dist2 = glm::distance2(fromPoint, candidates[i].localPos);
-
+         const float dist2 = glm::distance2(fromPoint, candidates[i].localPos);
          if (dist2 > bestDist) {
             bestDist = dist2;
             bestIdx = static_cast<int>(i);
          }
       }
-
       return bestIdx;
       };
 
-   // 1. support point, deterministiskt i local X
+   // 1. Deterministic support point along local X.
    const glm::vec3 direction(1.0f, 0.0f, 0.0f);
-
    int supportPointIndex = 0;
    float maxDot = std::numeric_limits<float>::lowest();
-
-   for (uint32_t i = 0; i < candidateCount; ++i) {
-      float dotValue = glm::dot(candidates[i].localPos, direction);
-
+   for (size_t i = 0; i < candidates.size(); ++i) {
+      const float dotValue = glm::dot(candidates[i].localPos, direction);
       if (dotValue > maxDot) {
          maxDot = dotValue;
          supportPointIndex = static_cast<int>(i);
       }
    }
-
    addChosen(supportPointIndex);
 
-   const glm::vec3 supportPoint = candidates[supportPointIndex].localPos;
+   const glm::vec3 supportLocal = candidates[supportPointIndex].localPos;
+   const glm::vec3 supportWorld = candidates[supportPointIndex].worldPos;
 
-   // 2. längst från support point
-   int farthestPointIndex = pickFarthestUnusedFrom(supportPoint);
+   // 2. Farthest point from support point.
+   const int farthestPointIndex = pickFarthestUnusedFrom(supportLocal);
    addChosen(farthestPointIndex);
 
-   const glm::vec3 farthestPoint = candidates[farthestPointIndex].localPos;
+   if (farthestPointIndex >= 0) {
+      const glm::vec3 farthestWorld = candidates[farthestPointIndex].worldPos;
 
-   // 3. största positiva area
-   int positiveAreaIndex = -1;
-   float maxArea = std::numeric_limits<float>::lowest();
+      // Use world-space positions with the world-space face normal.
+      auto signedArea = [&](const glm::vec3& worldPoint) {
+         return 0.5f * glm::dot(
+            glm::cross(supportWorld - farthestWorld,
+               supportWorld - worldPoint), normal
+         );
+         };
 
-   for (uint32_t i = 0; i < candidateCount; ++i) {
-      if (alreadyChosen(static_cast<int>(i)))
-         continue;
+      // 3. Largest positive signed area.
+      int positiveAreaIndex = -1;
+      float maxArea = std::numeric_limits<float>::lowest();
+      for (size_t i = 0; i < candidates.size(); ++i) {
+         if (alreadyChosen(static_cast<int>(i)))
+            continue;
 
-      const glm::vec3& point = candidates[i].localPos;
-
-      float area = 0.5f * glm::dot(
-         glm::cross(supportPoint - farthestPoint, supportPoint - point),
-         normal
-      );
-
-      if (area > maxArea) {
-         maxArea = area;
-         positiveAreaIndex = static_cast<int>(i);
+         const float area = signedArea(candidates[i].worldPos);
+         if (area > maxArea) {
+            maxArea = area;
+            positiveAreaIndex = static_cast<int>(i);
+         }
       }
+      addChosen(positiveAreaIndex);
+
+      // 4. Largest negative signed area.
+      int negativeAreaIndex = -1;
+      float minArea = std::numeric_limits<float>::max();
+      for (size_t i = 0; i < candidates.size(); ++i) {
+         if (alreadyChosen(static_cast<int>(i)))
+            continue;
+
+         const float area = signedArea(candidates[i].worldPos);
+         if (area < minArea) {
+            minArea = area;
+            negativeAreaIndex = static_cast<int>(i);
+         }
+      }
+      addChosen(negativeAreaIndex);
    }
 
-   addChosen(positiveAreaIndex);
-
-   // 4. största negativa area
-   int negativeAreaIndex = -1;
-   float minArea = std::numeric_limits<float>::max();
-
-   for (uint32_t i = 0; i < candidateCount; ++i) {
-      if (alreadyChosen(static_cast<int>(i)))
-         continue;
-
-      const glm::vec3& point = candidates[i].localPos;
-
-      float area = 0.5f * glm::dot(
-         glm::cross(supportPoint - farthestPoint, supportPoint - point),
-         normal
-      );
-
-      if (area < minArea) {
-         minArea = area;
-         negativeAreaIndex = static_cast<int>(i);
-      }
-   }
-
-   addChosen(negativeAreaIndex);
-
-   // fallback om något degenererat hände
-   while (chosenCount < MaxContactPoints) {
-      int fallbackIdx = pickFarthestUnusedFrom(supportPoint);
+   // Fallback for degenerate geometry.
+   while (chosen.size() < MaxContactPoints) {
+      const int fallbackIdx = pickFarthestUnusedFrom(supportLocal);
       if (fallbackIdx < 0)
          break;
-
       addChosen(fallbackIdx);
    }
 
-   contact.clearPoints();
-
-   for (uint32_t i = 0; i < chosenCount; ++i) {
-      contact.addPoint(candidates[chosen[i]]);
-   }
+   for (int idx : chosen)
+      contact.points.push_back(candidates[idx]);
 }
 
 float CollisionManifold::computePenetrationDepth(
    const glm::vec3& point,
-   const std::array<glm::vec3, 4>& refFace,
+   const std::vector<glm::vec3>& refFace,
    const glm::vec3& refFaceNormal)
 {
    return -glm::dot(point - refFace[0], refFaceNormal);
@@ -857,52 +983,45 @@ Contact* CollisionManifold::integrateContact(
    Contact& contact)
 {
    contact.minY = std::numeric_limits<float>::max();
-
-   for (uint32_t i = 0; i < contact.numPoints; ++i) {
-      const ContactPoint& cp = contact.points[i];
+   for (const ContactPoint& cp : contact.points)
       contact.minY = std::min(contact.minY, cp.worldPos.y);
-   }
 
    auto it = contactCache.find(contact.hashKey);
 
    contact.wasUsedThisFrame = true;
    contact.framesSinceUsed = 0;
 
-   glm::vec3 n = contact.normal;
+   const glm::vec3 n = contact.normal;
    glm::vec3 t1{};
 
    if (it != contactCache.end()) {
       t1 = it->second.t1 - n * glm::dot(it->second.t1, n);
-
-      if (glm::length2(t1) > 1e-8f) {
+      if (glm::length2(t1) > 1e-8f)
          t1 = glm::normalize(t1);
-      }
    }
 
    if (it == contactCache.end() || glm::length2(t1) < 1e-8f) {
-      uint64_t h = contact.hashKey * 0x9E3779B97F4A7C15ull;
+      const uint64_t h = contact.hashKey * 0x9E3779B97F4A7C15ull;
 
-      float theta =
+      const float theta =
          float((h >> 33) & 0x7fffffff) *
          (2.0f * 3.1415926535f) /
          float(0x80000000);
 
-      glm::vec3 seed =
+      const glm::vec3 seed =
          (std::abs(n.y) < 0.9f)
          ? glm::vec3(0, 1, 0)
          : glm::vec3(1, 0, 0);
 
-      glm::vec3 b = glm::normalize(glm::cross(seed, n));
-      glm::vec3 c = glm::normalize(glm::cross(n, b));
+      const glm::vec3 b = glm::normalize(glm::cross(seed, n));
+      const glm::vec3 c = glm::normalize(glm::cross(n, b));
 
       t1 = glm::normalize(std::cos(theta) * b + std::sin(theta) * c);
    }
 
    glm::vec3 t2 = glm::normalize(glm::cross(n, t1));
-
    if (it != contactCache.end() && glm::dot(t1, it->second.t1) < 0.0f) {
       t1 = -t1;
-      t2 = -t2;
       t2 = -t2;
    }
 
@@ -910,12 +1029,10 @@ Contact* CollisionManifold::integrateContact(
    contact.t2 = t2;
 
    if (it == contactCache.end()) {
-      for (uint32_t i = 0; i < contact.numPoints; ++i) {
-         contact.points[i].wasUsedThisFrame = true;
-      }
+      for (ContactPoint& cp : contact.points)
+         cp.wasUsedThisFrame = true;
 
-      size_t key = contact.hashKey;
-
+      const size_t key = contact.hashKey;
       auto [insertedIt, inserted] =
          contactCache.emplace(key, std::move(contact));
 
@@ -925,8 +1042,8 @@ Contact* CollisionManifold::integrateContact(
    Contact& cachedContact = it->second;
    cachedContact.wasUsedThisFrame = true;
 
-   std::array<bool, MaxContactPoints> matchedFinalPoints{ false };
-   std::array<bool, MaxContactPoints> matchedCachedPoints{ false };
+   std::vector<bool> matchedFinalPoints(contact.points.size(), false);
+   std::vector<bool> matchedCachedPoints(cachedContact.points.size(), false);
 
    ContactRuntime& rt = contact.runtimeData;
    RigidBody* referenceBody =
@@ -935,13 +1052,12 @@ Contact* CollisionManifold::integrateContact(
       ? rt.bodyB
       : rt.bodyA;
 
-   std::array<glm::vec3, MaxContactPoints> cachedWorld{};
-
-   for (uint32_t j = 0; j < cachedContact.numPoints; ++j) {
-      cachedWorld[j] = bodyLocalToWorldPoint(
-         *referenceBody,
-         cachedContact.points[j].localPos
-      );
+   std::vector<glm::vec3> cachedWorld;
+   cachedWorld.reserve(cachedContact.points.size());
+   for (const ContactPoint& cp : cachedContact.points) {
+      cachedWorld.push_back(bodyLocalToWorldPoint(
+         *referenceBody, cp.localPos
+      ));
    }
 
    struct MatchPair {
@@ -950,45 +1066,41 @@ Contact* CollisionManifold::integrateContact(
       float dist2 = 0.0f;
    };
 
-   std::array<MatchPair, MaxContactPoints* MaxContactPoints> pairs{};
-   uint32_t pairCount = 0;
+   std::vector<MatchPair> pairs;
+   pairs.reserve(contact.points.size() * cachedContact.points.size());
+   const float thresholdSq = 0.05f * 0.05f;
 
-   float thresholdSq = 0.05f * 0.05f;
-
-   for (uint32_t i = 0; i < contact.numPoints; ++i) {
-      for (uint32_t j = 0; j < cachedContact.numPoints; ++j) {
-         float dist2 =
-            glm::distance2(contact.points[i].worldPos, cachedWorld[j]);
+   for (size_t i = 0; i < contact.points.size(); ++i) {
+      for (size_t j = 0; j < cachedContact.points.size(); ++j) {
+         const float dist2 = glm::distance2(
+            contact.points[i].worldPos, cachedWorld[j]
+         );
 
          if (dist2 < thresholdSq) {
-            pairs[pairCount++] = {
-                static_cast<int>(i),
-                static_cast<int>(j),
-                dist2
-            };
+            pairs.push_back(MatchPair{
+               static_cast<int>(i), static_cast<int>(j), dist2
+               });
          }
       }
    }
 
-   std::sort(
-      pairs.begin(),
-      pairs.begin() + pairCount,
+   std::sort(pairs.begin(), pairs.end(),
       [](const MatchPair& a, const MatchPair& b) {
          return a.dist2 < b.dist2;
       }
    );
 
-   for (uint32_t k = 0; k < pairCount; ++k) {
-      int i = pairs[k].newIdx;
-      int j = pairs[k].cachedIdx;
+   for (const MatchPair& pair : pairs) {
+      const int i = pair.newIdx;
+      const int j = pair.cachedIdx;
 
-      if (matchedFinalPoints[i]) continue;
-      if (matchedCachedPoints[j]) continue;
+      if (matchedFinalPoints[i] || matchedCachedPoints[j])
+         continue;
 
       ContactPoint& newPoint = contact.points[i];
-      ContactPoint& cachedPoint = cachedContact.points[j];
+      const ContactPoint& cachedPoint = cachedContact.points[j];
 
-      glm::vec3 oldImpulseWorld =
+      const glm::vec3 oldImpulseWorld =
          cachedPoint.accumulatedNormalImpulse * cachedContact.normal +
          cachedPoint.accumulatedFrictionImpulse1 * cachedContact.t1 +
          cachedPoint.accumulatedFrictionImpulse2 * cachedContact.t2;
@@ -998,39 +1110,31 @@ Contact* CollisionManifold::integrateContact(
 
       newPoint.accumulatedFrictionImpulse1 =
          glm::dot(oldImpulseWorld, contact.t1);
-
       newPoint.accumulatedFrictionImpulse2 =
          glm::dot(oldImpulseWorld, contact.t2);
 
-      float maxFriction = 0.6f * newPoint.accumulatedNormalImpulse;
-
-      float f1 = newPoint.accumulatedFrictionImpulse1;
-      float f2 = newPoint.accumulatedFrictionImpulse2;
-
-      float len2 = f1 * f1 + f2 * f2;
-      float max2 = maxFriction * maxFriction;
+      const float maxFriction = 0.6f * newPoint.accumulatedNormalImpulse;
+      const float f1 = newPoint.accumulatedFrictionImpulse1;
+      const float f2 = newPoint.accumulatedFrictionImpulse2;
+      const float len2 = f1 * f1 + f2 * f2;
+      const float max2 = maxFriction * maxFriction;
 
       if (len2 > max2) {
-         float len = std::sqrt(len2);
-
+         const float len = std::sqrt(len2);
          if (len > 1e-6f) {
-            float s = maxFriction / len;
+            const float s = maxFriction / len;
             newPoint.accumulatedFrictionImpulse1 *= s;
             newPoint.accumulatedFrictionImpulse2 *= s;
          }
       }
 
       newPoint.wasWarmStarted = true;
-
       matchedFinalPoints[i] = true;
       matchedCachedPoints[j] = true;
    }
 
-   for (uint32_t i = 0; i < contact.numPoints; ++i) {
-      ContactPoint& cp = contact.points[i];
-
-      contact.points[i].wasUsedThisFrame = true;
-
+   for (ContactPoint& cp : contact.points) {
+      cp.wasUsedThisFrame = true;
       if (!cp.wasWarmStarted) {
          cp.accumulatedNormalImpulse = 0.0f;
          cp.accumulatedFrictionImpulse1 = 0.0f;
@@ -1039,7 +1143,6 @@ Contact* CollisionManifold::integrateContact(
    }
 
    it->second = std::move(contact);
-
    return &it->second;
 }
 
@@ -1063,51 +1166,3 @@ size_t CollisionManifold::generateKey(int idA, int idB) {
 }
 
 }
-
-
-
-
-
-
-
-////=============================================
-//// Edge vs edge contact point calculation
-//// =============================================
-//std::array<glm::vec3, 2> CollisionManifold::edgeEdgePoints(
-// glm::vec3& P0, 
-// glm::vec3& P1, 
-// glm::vec3& Q0, 
-// glm::vec3& Q1)
-//{
-//    glm::vec3 u = P1 - P0;
-//    glm::vec3 v = Q1 - Q0;
-//    glm::vec3 w = P0 - Q0;
-//    float a = glm::dot(u, u);
-//    float b = glm::dot(u, v);
-//    float c = glm::dot(v, v);
-//    float d = glm::dot(u, w);
-//    float e = glm::dot(v, w);
-//    float Delta = a * c - b * b;
-//
-//    float s = 0.0f;
-//    float t = 0.0f;
-//    if (Delta < 1e-6f) // parallella kanter
-//    {
-//        s = 0.0f;
-//        t = glm::clamp(e / c, 0.0f, 1.0f);
-//    }
-//    else
-//    {
-//        float s_star = (b * e - c * d) / Delta;
-//        float t_star = (a * e - b * d) / Delta;
-//        s = glm::clamp(s_star, 0.0f, 1.0f);
-//        t = glm::clamp(t_star, 0.0f, 1.0f);
-//        // Hantera kantfall: om s kläms, räkna om t = (b*s + e)/c; vice versa
-//    }
-//
-//    glm::vec3 C1 = P0 + s * u;
-//    glm::vec3 C2 = Q0 + t * v;
-//    std::array<glm::vec3, 2> contactPoints = { C1, C2 };
-//
-//    return contactPoints;
-//}

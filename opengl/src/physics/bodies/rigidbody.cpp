@@ -168,5 +168,21 @@ void RigidBody::inertiaSphere(const glm::vec3& s) {
       glm::vec3(0.0f, 0.0f, invI));
 }
 
+void RigidBody::inertiaCylinder(
+   float radius,
+   float height)
+{
+   const float r2 = radius * radius;
+   const float h2 = height * height;
+
+   const float Ixz = (mass / 12.0f) * (3.0f * r2 + h2);
+   const float Iy = 0.5f * mass * r2;
+
+   invInertiaLocal = glm::mat3(0.0f);
+
+   invInertiaLocal[0][0] = 1.0f / Ixz;
+   invInertiaLocal[1][1] = 1.0f / Iy;
+   invInertiaLocal[2][2] = 1.0f / Ixz;
+}
 
 }

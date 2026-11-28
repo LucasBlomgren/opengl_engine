@@ -91,6 +91,7 @@
     <ClCompile Include="src\physics\collider\shapes\mesh_shape.cpp" />
     <ClCompile Include="src\physics\collider\geometry\mesh_geometry.cpp" />
     <ClCompile Include="src\physics\collider\shapes\hull.cpp" />
+    <ClCompile Include="src\physics\bvh\bvh_mesh.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="src">
@@ -222,6 +223,7 @@
     <ClInclude Include="src\physics\collider\geometry\mesh_geometry.h" />
     <ClInclude Include="src\physics\collider\shapes\hull.h" />
     <ClInclude Include="src\physics\storage\internal_handles.h" />
+    <ClInclude Include="src\physics\bvh\bvh_mesh.h" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="src\UV0.png" />
