@@ -4,9 +4,15 @@
 
 namespace physics::internal {
 
-//------------------------------
+void TerrainBVH::clear() {
+   nodes.clear();
+   prims.clear();
+   rootIdx = -1;
+}
+
+//====================================
 //        Single Query
-//------------------------------
+//====================================
 void TerrainBVH::singleQuery(const AABB& qBox, std::vector<Tri*>& out) const {
    if (nodes.empty()) return;
 
@@ -46,9 +52,9 @@ void TerrainBVH::singleQuery(const AABB& qBox, std::vector<Tri*>& out) const {
    }
 }
 
-//------------------------------
+//====================================
 //        Query Any
-//------------------------------
+//====================================
 bool TerrainBVH::queryAny(const AABB& qBox) const {
    if (nodes.empty()) return false;
 
@@ -134,9 +140,9 @@ void TerrainBVH::build(std::vector<Tri>& tris) {
    if (rootIdx != -1) refitNode(rootIdx);
 }
 
-//------------------------------
+//====================================
 //      Create Primitives
-//------------------------------
+//====================================
 void TerrainBVH::createPrimitives(std::vector<Tri>& tris) {
    prims.clear();
    prims.reserve(tris.size());
@@ -146,9 +152,9 @@ void TerrainBVH::createPrimitives(std::vector<Tri>& tris) {
    }
 }
 
-//------------------------------
+//====================================
 //            Split
-//------------------------------
+//====================================
 void TerrainBVH::split(int parentIdx, int depth) {
    Node& parent = nodes[parentIdx];
    int start = parent.start;
@@ -191,9 +197,9 @@ void TerrainBVH::split(int parentIdx, int depth) {
    split(B->selfIdx, depth + 1);
 }
 
-//------------------------------
+//====================================
 //          Init Child
-//------------------------------
+//====================================
 void TerrainBVH::initChild(int parentIdx, int childIdx, bool isLeft, int start, int end) {
 
    Node& parent = nodes[parentIdx];
@@ -216,9 +222,9 @@ void TerrainBVH::initChild(int parentIdx, int childIdx, bool isLeft, int start, 
    }
 }
 
-//------------------------------
+//====================================
 //          Make Leaf
-//------------------------------
+//====================================
 void TerrainBVH::makeLeaf(int nodeIdx) {
    Node& leaf = nodes[nodeIdx];
 
@@ -226,9 +232,9 @@ void TerrainBVH::makeLeaf(int nodeIdx) {
    leaf.isLeaf = true;
 }
 
-//------------------------------
+//====================================
 //          Refit Node
-//------------------------------
+//====================================
 void TerrainBVH::refitNode(int nodeIdx) {
    Node& node = nodes[nodeIdx];
 

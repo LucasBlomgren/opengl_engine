@@ -88,8 +88,14 @@ int main() {
    camera.pitch = -20.0f;
    camera.ProcessMouseMovement(0.0f, 0.0f);
 
-   // scene builder
-   World world(physicsEngine, renderer, textureManager, meshManager, shaderManager);
+   World world(
+      physicsEngine, 
+      renderer, 
+      textureManager, 
+      meshManager, 
+      shaderManager
+   );
+
    SceneBuilder sceneBuilder(
       player,
       editor,
@@ -159,7 +165,7 @@ int main() {
    skyboxManager.init();
 
    // create default scene 
-   sceneBuilder.createScene(0, engineState.isPlayerMode(), 0);
+   sceneBuilder.createScene(3, engineState.isPlayerMode(), 0);
 
    // setup editor
    editor.init(
@@ -322,9 +328,6 @@ int main() {
             kMaxStepsPerFrame
          );
 
-         if (possibleSteps > 0)
-            physicsEngine.prepareStepLoop();
-
          // stepping loop
          int steps = 0;
          while (accumulator >= fixedTimeStep and steps < kMaxStepsPerFrame)
@@ -333,10 +336,19 @@ int main() {
             if (engineState.isPlayerMode()) {
                player.updateBody(fixedTimeStep);
             }
-            //std::cout << "Step: " << steps << "\n";
-            world.syncTransformsToPhysics();
+
+            {
+               ScopedTimer t(frameTimers, "Sync to physics");
+               world.syncTransformsToPhysics();
+            }
+
             physicsEngine.step(fixedTimeStep, engineState);
-            world.syncPhysicsToTransforms();
+
+            {
+               ScopedTimer t(frameTimers, "Sync from physics");
+               world.syncPhysicsToTransforms();
+            }
+
             if (engineState.isPlayerMode()) {
                player.resolveExternalContact();
             }
@@ -411,14 +423,14 @@ int main() {
          }
          sceneBuilder.sceneDirty = false;
          writeIdx = (writeIdx + 1) % NQ;
-
-         // Imgui rendering
-         if (!engineState.isPlayerMode()) {
-            ScopedTimer a(frameTimers, "ImGui");
-            editor.drawUI(engineState.isPaused(), inputManager.currentContext, deltaTime);
-         }
-         imguiManager.render();
       }
+
+      // Imgui rendering
+      if (!engineState.isPlayerMode()) {
+         ScopedTimer a(frameTimers, "ImGui");
+         editor.drawUI(engineState.isPaused(), inputManager.currentContext, deltaTime);
+      }
+      imguiManager.render();
 
       frameTimers.endFrame();
 

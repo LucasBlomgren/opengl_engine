@@ -1,36 +1,48 @@
+#include "pch.h"
+
 #include "timer.h"
+
+double FrameTimers::now() {
+   return glfwGetTime() * 1000.0;
+}
 
 // FrameTimers implementation
 void FrameTimers::beginFrame() {
    frameStart = Clock::now();
+
+   for (TimerEntry& timer : timers) {
+      timer.currentMs = 0.0f;
+   }
 }
 
 // Measure and submit the frame time
 void FrameTimers::endFrame() {
-   auto end = Clock::now();
-   float ms = std::chrono::duration<float, std::milli>(end - frameStart).count();
-   submit("Frame", ms);
-}
+   float ms = std::chrono::duration<float, std::milli>(
+      Clock::now() - frameStart
+   ).count();
 
-void FrameTimers::reset(const std::string& name) {
-   timers[name].lastMs = 0.0f;
+   submit("Frame", ms);
+
+   for (TimerEntry& timer : timers) {
+      timer.lastMs = timer.currentMs;
+   }
 }
 
 // Submit a timing measurement for a named timer
 void FrameTimers::submit(const std::string& name, float ms) {
-   timers[name].update(ms);
+   for (TimerEntry& timer : timers) {
+      if (timer.name == name) {
+         timer.currentMs += ms;
+         return;
+      }
+   }
+
+   timers.push_back({ name, ms, 0.0f });
 }
 
-// Retrieve the last measured time for a named timer
-float FrameTimers::get(const std::string& name) const {
-   auto it = timers.find(name);
-   return (it != timers.end()) ? it->second.lastMs : 0.0f;
-}
-
-// Retrieve the smoothed time for a named timer
-float FrameTimers::getSmooth(const std::string& name) const {
-   auto it = timers.find(name);
-   return (it != timers.end()) ? it->second.smoothedMs : 0.0f;
+void FrameTimers::submitElapsed(const std::string& name, double start) {
+   float ms = static_cast<float>(glfwGetTime() * 1000.0 - start);
+   submit(name, ms);
 }
 
 // ScopedTimer implementation

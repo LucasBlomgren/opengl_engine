@@ -24,8 +24,17 @@ glm::vec3 getColliderCenter(const Collider* collider) {
    if (collider->type == ShapeType::BOX) {
       return std::get<Box>(collider->shape).worldCenter;
    }
-
-   return std::get<Sphere>(collider->shape).centerWorld;
+   else if (collider->type == ShapeType::SPHERE) {
+      return std::get<Sphere>(collider->shape).centerWorld;
+   }
+   else if (collider->type == ShapeType::HULL) {
+      const physics::internal::AABB& aabb = collider->getAABB();
+      glm::vec3 center{ 0.0f };
+      center.x = glm::abs(aabb.max.x - aabb.min.x);
+      center.y = glm::abs(aabb.max.y - aabb.min.x);
+      center.z = glm::abs(aabb.max.z - aabb.min.z);
+      return center;
+   }
 }
 
 physics::debug::Bvh copyBvh(const BVHTree& tree) {
@@ -57,11 +66,6 @@ void Engine::renderDebugImmediate() {
 const std::vector<BodyHandle>&
 Engine::getAwakeList() const {
    return broadphaseManager.getAwakeList();
-}
-
-physics::debug::StepPhase
-Engine::getDebugPhase() const {
-   return debugPhase;
 }
 
 physics::debug::Data Engine::getDebugData() const {

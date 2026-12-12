@@ -30,6 +30,7 @@ struct FaceDesc {
 };
 
 struct MeshGeometryDesc {
+   physics::GeometrySpace space = physics::GeometrySpace::Local;
    std::vector<glm::vec3> vertices;
    std::vector<FaceDesc> faces;
    std::vector<uint32_t> faceIndices;

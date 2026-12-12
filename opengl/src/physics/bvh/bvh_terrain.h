@@ -10,6 +10,8 @@ public:
    using Element = Tri*;
    int rootIdx = -1;
 
+   void clear();
+
    // public for debug rendering
    struct Node {
       bool alive = true;

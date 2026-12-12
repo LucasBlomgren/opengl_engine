@@ -196,6 +196,7 @@ Contact* CollisionManifold::boxHull(
 {
    contact.points.clear();
    contact.normal = satResult.normal;
+   contact.objBisReference = false;
 
    // Box always A, Hull always B
    ContactRuntime& rt = contact.runtimeData;
@@ -430,13 +431,14 @@ Contact* CollisionManifold::hullHull(
 {
    contact.points.clear();
    contact.normal = satResult.normal;
+   contact.objBisReference = false;
 
    ContactRuntime& rt = contact.runtimeData;
    Collider* colliderA = rt.colliderA;
    Collider* colliderB = rt.colliderB;
 
    // reference face
-   Hull& A = std::get<Hull>(colliderB->shape);
+   Hull& A = std::get<Hull>(colliderA->shape);
    selectFace(
       contact.normal,
       colliderA->transformCache,

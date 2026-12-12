@@ -40,7 +40,6 @@ void Engine::activateScene(
    );
 
    collisionManifold.init(&physicsStorage);
-
    pgsSolver.init(physicsStorage);
 
    processPendingCommands();

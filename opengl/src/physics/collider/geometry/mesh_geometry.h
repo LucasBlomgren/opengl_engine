@@ -4,6 +4,8 @@
 #include <vector>
 #include <glm/vec3.hpp>
 
+#include "physics/public/physics_types.h"
+
 namespace physics::internal {
 
 class AABB;
@@ -15,15 +17,19 @@ struct MeshFace {
 };
 
 struct MeshGeometry {
+   GeometrySpace space = GeometrySpace::Local;
+
    std::vector<glm::vec3> vertices;
    std::vector<MeshFace> faces;
    std::vector<uint32_t> faceIndices;
 
    MeshGeometry(
+      const GeometrySpace space,
       const std::vector<glm::vec3>& vertices,
       const std::vector<MeshFace>& faces,
       const std::vector<uint32_t>& faceIndices)
-      : vertices(vertices)
+      : space(space)
+      , vertices(vertices)
       , faces(faces)
       , faceIndices(faceIndices)
    {}

@@ -4,6 +4,7 @@
 #include <glm/common.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+
 namespace physics::internal {
 
 Box::Box(const std::vector<glm::vec3>& vertices) {
@@ -54,8 +55,7 @@ void Box::rebuildLocalVertices() {
    localVertices[7] = center + glm::vec3(-half.x, half.y, half.z);
 }
 
-void Box::update(const Pose& worldPose, const glm::mat3& rotation) 
-{
+void Box::update(const Pose& worldPose, const glm::mat3& rotation) {
    worldAxes[0] = rotation * LOCAL_AXES[0];
    worldAxes[1] = rotation * LOCAL_AXES[1];
    worldAxes[2] = rotation * LOCAL_AXES[2];
@@ -65,6 +65,20 @@ void Box::update(const Pose& worldPose, const glm::mat3& rotation)
    for (size_t i = 0; i < localVertices.size(); ++i) {
       worldVertices[i] = worldPose.position + rotation * localVertices[i];
    }
+}
+
+AABB Box::computeWorldAABB() const {
+   AABB bounds;
+
+   bounds.min = worldVertices[0];
+   bounds.max = worldVertices[0];
+
+   for (size_t i = 1; i < worldVertices.size(); ++i) {
+      bounds.min = glm::min(bounds.min, worldVertices[i]);
+      bounds.max = glm::max(bounds.max, worldVertices[i]);
+   }
+
+   return bounds;
 }
 
 std::array<glm::vec3, 4> Box::getLocalFace(FaceId face) const {

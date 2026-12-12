@@ -201,28 +201,6 @@ void Editor::EditorMain::init(
       gpuTimers
    );
    panelManager->init();
-
-
-   // upload hull
-   Mesh* mesh = meshManager->getMesh("cylinder_collider");
-   physics::MeshGeometryDesc hullCollider;
-
-   for (Vertex& v : mesh->vertices) {
-      hullCollider.vertices.push_back(v.position);
-   }
-
-   for (std::vector<uint32_t>& face : mesh->faces) {
-      physics::FaceDesc faceDesc;
-      faceDesc.firstIndex = hullCollider.faceIndices.size();
-      faceDesc.vertexCount = face.size();
-
-      for (uint32_t idx : face) {
-         hullCollider.faceIndices.push_back(idx);
-      }
-      hullCollider.faces.push_back(faceDesc);
-   }
-
-   hullHandle = physicsEngine->uploadConvexHull("Cylinder", hullCollider);
 }
 
 void Editor::EditorMain::resetState() {

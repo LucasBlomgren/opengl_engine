@@ -15,10 +15,11 @@ struct MeshShape : MeshGeometry {
    MeshBVH bvh;
 
    MeshShape(
+      const GeometrySpace space,
       const std::vector<glm::vec3>& vertices,
       const std::vector<MeshFace>& faces,
       const std::vector<uint32_t>& faceIndices)
-      : MeshGeometry(vertices, faces, faceIndices)
+      : MeshGeometry(space, vertices, faces, faceIndices)
    {
       deduplicateVertices();
       computeFaceNormals();

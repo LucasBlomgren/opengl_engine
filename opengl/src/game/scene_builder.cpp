@@ -95,6 +95,12 @@ void SceneBuilder::setLights() {
 //===============================================
 void SceneBuilder::createPhysicsTerrain()
 {
+   if (terrainData.vertices.size() <= 0 ||
+      terrainData.indices.size() <= 0 ||
+      terrainData.triangles.size() <= 0) {
+      return;
+   }
+
    // upload mesh
    physics::MeshGeometryDesc meshCollider;
 
@@ -116,7 +122,6 @@ void SceneBuilder::createPhysicsTerrain()
    physics::MeshHandle meshHandle =
       physicsEngine.uploadMesh("Terrain", meshCollider);
 
- 
    // Create GameObject
    GameObjectDesc desc;
    desc.name = "Terrain";
@@ -147,13 +152,6 @@ void SceneBuilder::createPhysicsTerrain()
 //===============================================
 void SceneBuilder::createScene(int sceneID, bool isPlayerMode, int amount)
 {
-   if (isPlayerMode) {
-      player.resetState();
-   }
-   else {
-      editor.resetState();
-   }
-
    sceneDirty = true;
    world.clear();
    physicsEngine.clear();
@@ -182,6 +180,33 @@ void SceneBuilder::createScene(int sceneID, bool isPlayerMode, int amount)
    createPhysicsTerrain();
    physicsEngine.activateScene(terrainData.triangles);
    renderer.computeSceneBounds(*this);
+
+   // upload hull
+   Mesh* mesh = meshManager.getMesh("cylinder_collider");
+   physics::MeshGeometryDesc hullCollider;
+
+   for (Vertex& v : mesh->vertices) {
+      hullCollider.vertices.push_back(v.position);
+   }
+
+   for (std::vector<uint32_t>& face : mesh->faces) {
+      physics::FaceDesc faceDesc;
+      faceDesc.firstIndex = hullCollider.faceIndices.size();
+      faceDesc.vertexCount = face.size();
+
+      for (uint32_t idx : face) {
+         hullCollider.faceIndices.push_back(idx);
+      }
+      hullCollider.faces.push_back(faceDesc);
+   }
+
+   if (isPlayerMode) {
+      player.resetState();
+   }
+   else {
+      editor.resetState();
+      editor.hullHandle = physicsEngine.uploadConvexHull("Cylinder", hullCollider);
+   }
 
    glcount::print();
 }

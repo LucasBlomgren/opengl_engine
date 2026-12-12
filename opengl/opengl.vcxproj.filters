@@ -92,6 +92,7 @@
     <ClCompile Include="src\physics\collider\geometry\mesh_geometry.cpp" />
     <ClCompile Include="src\physics\collider\shapes\hull.cpp" />
     <ClCompile Include="src\physics\bvh\bvh_mesh.cpp" />
+    <ClCompile Include="src\physics\collider\compound_collider.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="src">

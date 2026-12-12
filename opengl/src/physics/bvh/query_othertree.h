@@ -12,8 +12,7 @@ void treeVsOtherTreeQuery(
    if (a.nodes.empty() || 
       b.nodes.empty() ||
       a.rootIdx == -1 || 
-      b.rootIdx == -1) 
-   {
+      b.rootIdx == -1) {
       return;
    }
 
@@ -38,7 +37,7 @@ void treeVsOtherTreeQuery(
    auto sah2 = [](const AABB& box) {
       const glm::vec3 e = box.max - box.min;
       return e.x * e.y + e.y * e.z + e.z * e.x;
-      };
+   };
 
    while (sp) {
       const auto [ai, bi] = stack[--sp];
@@ -56,8 +55,8 @@ void treeVsOtherTreeQuery(
                if (boxA.intersects(boxB)) {
                   out.emplace_back(elemA, elemB);
                }
-               });
             });
+         });
 
          continue;
       }
@@ -67,7 +66,8 @@ void treeVsOtherTreeQuery(
          !nA.isLeaf &&
          (nB.isLeaf || sah2(nA.fatBox) >= sah2(nB.fatBox));
 
-      // Expand the node with the larger surface area, or the non-leaf node if one is a leaf.
+      // Expand the node with the larger surface area, 
+      // or the non-leaf node if one is a leaf.
       if (expandA) {
          // Expand node A
          const int a0 = nA.childAIdx;

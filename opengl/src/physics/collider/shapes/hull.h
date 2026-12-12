@@ -22,10 +22,11 @@ struct HullGeometry : MeshGeometry {
    AABB localAABB;
 
    HullGeometry(
+      const GeometrySpace space,
       const std::vector<glm::vec3>& vertices,
       const std::vector<MeshFace>& faces,
       const std::vector<uint32_t>& faceIndices)
-      : MeshGeometry(vertices, faces, faceIndices)
+      : MeshGeometry(space, vertices, faces, faceIndices)
    {
       MeshGeometry::deduplicateVertices();
       MeshGeometry::computeFaceNormals();
@@ -54,60 +55,16 @@ public:
    }
 
    const std::vector<glm::vec3>& getVertices(
-      const HullGeometry& geometry, 
-      const Pose& pose) const
-   {
-      if (verticesDirty) {
-         vertices.resize(geometry.vertices.size());
-
-         for (size_t i = 0; i < geometry.vertices.size(); i++) {
-            vertices[i] = (pose.orientation * geometry.vertices[i]) + pose.position;
-         }
-         verticesDirty = false;
-      }
-
-      return vertices;
-   }
+      const HullGeometry& geometry,
+      const Pose& pose) const;
 
    const std::vector<glm::vec3>& getNormals(
       const HullGeometry& geometry,
-      const Pose& pose) const
-   {
-      if (normalsDirty) {
-         normals.resize(geometry.faces.size());
-
-         for (size_t i = 0; i < geometry.faces.size(); i++) {
-            normals[i] = (pose.orientation * geometry.faces[i].normal);
-         }
-         normalsDirty = false;
-      }
-
-      return normals;
-   }
+      const Pose& pose) const;
 
    const std::vector<glm::vec3>& getEdgeDirs(
       const HullGeometry& geometry,
-      const Pose& pose) const
-   {
-      if (edgeDirsDirty) {
-         edgeDirs.resize(geometry.edges.size());
-
-         // ensure updated vertices
-         getVertices(geometry, pose);
-
-         for (size_t i = 0; i < geometry.edges.size(); i++) {
-            const Edge& edge = geometry.edges[i];
-
-            const glm::vec3& vA = vertices[edge.vertexA];
-            const glm::vec3& vB = vertices[edge.vertexB];
-
-            edgeDirs[i] = vB - vA;
-         }
-         edgeDirsDirty = false;
-      }
-
-      return edgeDirs;
-   }
+      const Pose& pose) const;
 
 };
 
@@ -115,23 +72,28 @@ struct Hull {
    HullGeometryHandle geometry;
    HullWorldCache worldCache;
 
-   Hull(const HullGeometryHandle handle) : geometry(handle) {}
+   Hull(const HullGeometryHandle handle) 
+      : geometry(handle) 
+   {}
 
    const std::vector<glm::vec3>& getVertices(
       const HullGeometry& geo,
-      const Pose& pose) const {
+      const Pose& pose) const 
+   {
       return worldCache.getVertices(geo, pose);
    }
 
    const std::vector<glm::vec3>& getNormals(
       const HullGeometry& geo,
-      const Pose& pose) const {
+      const Pose& pose) const 
+   {
       return worldCache.getNormals(geo, pose);
    }
 
    const std::vector<glm::vec3>& getEdgeDirs(
       const HullGeometry& geo,
-      const Pose& pose) const {
+      const Pose& pose) const 
+   {
       return worldCache.getEdgeDirs(geo, pose);
    }
 };

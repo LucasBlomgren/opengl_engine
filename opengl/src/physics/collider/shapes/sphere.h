@@ -26,6 +26,15 @@ public:
       glm::mat3 rotation = glm::mat3_cast(worldPose.orientation);
       centerWorld = worldPose.position + rotation * centerLocal;
    }
+
+   AABB computeWorldAABB() const {
+      AABB bounds;
+
+      bounds.min = centerWorld - glm::vec3(radius);
+      bounds.max = centerWorld + glm::vec3(radius);
+
+      return bounds;
+   }
 };
 
 }

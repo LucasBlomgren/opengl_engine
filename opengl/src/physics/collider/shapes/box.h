@@ -5,8 +5,8 @@
 
 #include <glm/vec3.hpp>
 
+#include "physics/collider/aabb.h"
 #include "physics/public/physics_types.h"
-
 #include "physics/collider/collider_transform_cache.h"
 
 namespace physics::internal {
@@ -55,6 +55,7 @@ public:
    void init(const std::vector<glm::vec3>& vertices);
    void setLocalBounds(const glm::vec3& center, const glm::vec3& halfExtents);
    void update(const Pose& worldPose, const glm::mat3& rotation);
+   AABB computeWorldAABB() const;
 
    std::array<glm::vec3, 4> getLocalFace(FaceId face) const;
 

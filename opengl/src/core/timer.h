@@ -12,40 +12,30 @@ struct GpuTimers {
    double totalMs() const { return shadowMs + mainMs + debugMs; }
 };
 
-// Structure to hold CPU timing statistics
-class TimerStats {
-public:
+// Class to manage frame-based timing measurements
+struct TimerEntry {
+   std::string name;
+   float currentMs = 0.0f;
    float lastMs = 0.0f;
-   float smoothedMs = 0.0f;
-
-   void update(float ms, float alpha = 0.2f) {
-      lastMs = ms;
-      if (smoothedMs == 0.0f) {
-         smoothedMs = ms;
-      }
-      else {
-         smoothedMs = smoothedMs + alpha * (ms - smoothedMs);
-      }
-   }
 };
 
-// Class to manage frame-based timing measurements
 class FrameTimers {
 public:
+   static double now();
    void beginFrame();
    void endFrame();
-
-   void reset(const std::string& name);
    void submit(const std::string& name, float ms);
+   void submitElapsed(const std::string& name, double start);
 
-   float get(const std::string& name) const;
-   float getSmooth(const std::string& name) const;
+   const std::vector<TimerEntry>& getTimers() const {
+      return timers;
+   }
 
 private:
-   using Clock = std::chrono::high_resolution_clock;
+   using Clock = std::chrono::steady_clock;
    Clock::time_point frameStart;
 
-   std::unordered_map<std::string, TimerStats> timers;
+   std::vector<TimerEntry> timers;
 };
 
 // RAII class for scoped timing measurements 

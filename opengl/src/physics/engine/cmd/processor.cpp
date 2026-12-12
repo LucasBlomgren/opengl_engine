@@ -733,41 +733,30 @@ void Processor::refreshBodySpatialState(
       return;
    }
 
+   updateBodyColliders(body, physicsStorage);
+
+   // Compute body radius
    float maxRadius = 0.0f;
 
    forEachBodyCollider(
       physicsStorage,
       body.colliderRef,
       [&](ColliderHandle colliderH) {
-         Collider& collider = physicsStorage.getCollider(colliderH);
+         const Collider& collider = physicsStorage.getCollider(colliderH);
 
-         if (collider.type == ShapeType::MESH) {
-            MeshHandle meshH = std::get<MeshHandle>(collider.shape);
-            const MeshShape& mesh = physicsStorage.getMesh(meshH);
-
-            collider.transformLocalAABB(mesh.rootAABB);
-         }
-         else if (collider.type == ShapeType::HULL) {
-            const Hull& hull = std::get<Hull>(collider.shape);
-            const HullGeometry& geometry =
-               physicsStorage.getHull(hull.geometry);
-
-            collider.transformLocalAABB(geometry.localAABB);
-         }
-         else {
-            collider.rebuildAABB();
-         }
+         if (!collider.enabled)
+            return;
 
          const AABB& aabb = collider.getAABB();
 
          // Maximum distance from body origin to AABB corners
-         glm::vec3 minDelta =
+         const glm::vec3 minDelta =
             glm::abs(aabb.min - body.pose.position);
 
-         glm::vec3 maxDelta =
+         const glm::vec3 maxDelta =
             glm::abs(aabb.max - body.pose.position);
 
-         float radius = glm::length(
+         const float radius = glm::length(
             glm::max(minDelta, maxDelta)
          );
 

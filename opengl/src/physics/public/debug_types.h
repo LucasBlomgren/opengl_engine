@@ -20,11 +20,6 @@ struct Data {
    size_t currentSubstepAmount = 0;
 };
 
-enum class StepPhase {
-   Ready,
-   PausedBeforePositionIntegration
-};
-
 enum class BvhType {
    Awake,
    Asleep,

@@ -25,7 +25,11 @@ public:
    ViewportFBO viewportFBO{ 1920, 1080 };
    std::unique_ptr<PanelManager> panelManager;
 
-   void handleInput(const InputFrame& in, const InputContext& ctx, Consumed& consumed, FrameWants& wants);
+   void handleInput(
+      const InputFrame& in, 
+      const InputContext& ctx, 
+      Consumed& consumed, 
+      FrameWants& wants);
 
    void init(
       float SCR_WIDTH,
@@ -85,6 +89,8 @@ public:
    float shootMass = 10.0f;
    float shootSize = 1.0f;
 
+   physics::HullGeometryHandle hullHandle;
+
 private:
    float SCR_WIDTH = 800.0f;
    float SCR_HEIGHT = 600.0f;
@@ -102,8 +108,6 @@ private:
    TextureManager* textureManager = nullptr;
    FrameTimers* frameTimers = nullptr;
    GpuTimers* gpuTimers = nullptr;
-
-   physics::HullGeometryHandle hullHandle;
 
    bool viewportCapturedRMB = false;
    bool viewportCapturedLMB = false;

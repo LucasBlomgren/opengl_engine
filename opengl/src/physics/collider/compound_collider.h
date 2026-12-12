@@ -11,11 +11,16 @@ struct Compound {
    std::vector<ColliderHandle> colliders;
    AABB aabb;
 
+   bool hasBounds = false;
+
    Compound() = default;
 
    Compound(
       std::vector<ColliderHandle>& handles)
    : colliders(handles) {}
+
+   void resetAABB();
+   void includeAABB(const AABB& bounds);
 };
 
 }

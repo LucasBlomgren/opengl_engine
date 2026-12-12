@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "collider.h"
 
+#include "physics/storage/physics_storage.h"
+
 #include "shapes/hull.h"
 #include "shapes/mesh_shape.h"
 
@@ -15,6 +17,45 @@ const AABB& Collider::getAABB() const {
    return aabb;
 }
 
+void Collider::update(
+   const Pose& bodyPose,
+   PhysicsStorage& storage)
+{
+   updateWorldPose(bodyPose);
+   updateShapeAndAABB(storage);
+}
+
+void Collider::updateShapeAndAABB(PhysicsStorage& storage) {
+   std::visit([&](auto& s) {
+      using T = std::decay_t<decltype(s)>;
+
+      if constexpr (std::is_same_v<T, Box>) {
+         s.update(worldPose, transformCache.getRotationMatrix(worldPose));
+         aabb = s.computeWorldAABB();
+      }
+      else if constexpr (std::is_same_v<T, Sphere>) {
+         s.update(worldPose);
+         aabb = s.computeWorldAABB();
+      }
+      else if constexpr (std::is_same_v<T, Hull>) {
+         const HullGeometry& geometry = storage.getHull(s.geometry);
+
+         s.worldCache.markDirty();
+         transformLocalAABB(geometry.localAABB);
+      }
+      else if constexpr (std::is_same_v<T, MeshHandle>) {
+         const MeshShape& mesh = storage.getMesh(s);
+
+         if (mesh.space == GeometrySpace::Local) {
+            transformLocalAABB(mesh.rootAABB);
+         }
+         else {
+            aabb = mesh.rootAABB;
+         }
+      }
+      }, shape);
+}
+
 void Collider::updateWorldPose(const Pose& bodyPose) {
    glm::mat3 bodyRotation = glm::mat3_cast(bodyPose.orientation);
 
@@ -22,45 +63,6 @@ void Collider::updateWorldPose(const Pose& bodyPose) {
    worldPose.orientation = glm::normalize(bodyPose.orientation * localPose.orientation);
 
    transformCache.markDirty();
-}
-
-void Collider::updateShape() {
-   std::visit([&](auto& colliderShape) {
-      using ShapeType = std::decay_t<decltype(colliderShape)>;
-
-      if constexpr (std::is_same_v<ShapeType, Box>) {
-         colliderShape.update(worldPose, transformCache.getRotationMatrix(worldPose));
-      }
-      else if constexpr (std::is_same_v<ShapeType, Sphere>) {
-         colliderShape.update(worldPose);
-      }
-      else if constexpr (std::is_same_v<ShapeType, Hull>) {
-         colliderShape.worldCache.markDirty();
-      }
-      }, shape);
-}
-
-void Collider::rebuildAABB() {
-   if (type == ShapeType::BOX) {
-      const Box& box = std::get<Box>(shape);
-
-      glm::vec3 minimum = box.worldVertices[0];
-      glm::vec3 maximum = box.worldVertices[0];
-
-      for (size_t i = 1; i < box.worldVertices.size(); ++i) {
-         minimum = glm::min(minimum, box.worldVertices[i]);
-         maximum = glm::max(maximum, box.worldVertices[i]);
-      }
-
-      aabb.min = minimum;
-      aabb.max = maximum;
-   }
-   else if (type == ShapeType::SPHERE) {
-      const Sphere& sphere = std::get<Sphere>(shape);
-
-      aabb.min = sphere.centerWorld - glm::vec3(sphere.radius);
-      aabb.max = sphere.centerWorld + glm::vec3(sphere.radius);
-   }
 }
 
 void Collider::transformLocalAABB(const AABB& localAABB) {

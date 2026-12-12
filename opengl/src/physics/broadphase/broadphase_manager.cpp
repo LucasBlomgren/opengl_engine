@@ -51,6 +51,7 @@ void BroadphaseManager::clear() {
    asleepBvh.clear();
    staticBvh.clear();
    speculativeBvh.clear();
+   terrainBvh.clear();
 
    pairsBufDynamic.clear();
    pairsBufTerrain.clear();

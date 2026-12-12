@@ -17,22 +17,6 @@ void Engine::init(FrameTimers* frameTimers) {
 }
 
 //==============================
-// Step-loop preparation
-//==============================
-void Engine::prepareStepLoop()
-{
-   frameTimers->reset("Physics");
-   frameTimers->reset("Pre step");
-   frameTimers->reset("Sync");
-   frameTimers->reset("BVH update");
-   frameTimers->reset("Broadphase");
-   frameTimers->reset("Narrowphase");
-   frameTimers->reset("Contact collection");
-   frameTimers->reset("Collision resolution");
-   frameTimers->reset("Post step");
-}
-
-//==============================
 // Solver configuration
 //==============================
 int Engine::getPgsIterations() const {
@@ -52,47 +36,29 @@ void Engine::step(float dt, EngineState& engine) {
       return;
    }
 
-   double physicsStart = glfwGetTime() * 1000.0;
+   double physicsStart = FrameTimers::now();
    const std::vector<BodyHandle>& awake = broadphaseManager.getAwakeList();
 
-   // Resume a step paused after collision resolution
-   if (debugPhase == physics::debug::StepPhase::PausedBeforePositionIntegration) {
-      integratePositionsAndColliders(awake, dt);
-      endPhysicsStep(dt);
-      debugPhase = physics::debug::StepPhase::Ready;
-      frameTimers->submit(
-         "Physics",
-         frameTimers->get("Physics") +
-         glfwGetTime() * 1000.0 - physicsStart +
-         savedPhysicsSurpassedTime
-      );
-   }
-
    // Step initialization
+   double start = FrameTimers::now();
    beginPhysicsStep(dt);
+   frameTimers->submitElapsed("Physics/Pre step", start);
 
    // Force and velocity integration
-   double start = glfwGetTime() * 1000.0;
+   start = FrameTimers::now();
    integrateForcesAndVelocities(awake, dt);
-   frameTimers->submit(
-      "Sync",
-      frameTimers->get("Sync") + glfwGetTime() * 1000.0 - start
-   );
+   frameTimers->submitElapsed("Physics/Velocity integration", start);
 
    // Broadphase
-   start = glfwGetTime() * 1000.0;
+   start = FrameTimers::now();
    pairBatch.clear();
    broadphaseManager.buildPairs(pairBatch);
    broadphaseManager.buildSpeculativePairs(dt, pairBatch);
-   frameTimers->submit(
-      "Broadphase",
-      frameTimers->get("Broadphase") + glfwGetTime() * 1000.0 - start
-   );
+   frameTimers->submitElapsed("Physics/Broadphase", start);
 
    // Narrowphase
-   start = glfwGetTime() * 1000.0;
+   start = FrameTimers::now();
    contactBatch.clear();
-
    contactBatch.contacts.reserve(
       pairBatch.dynamicPairs.size() +
       pairBatch.terrainPairs.size()
@@ -101,77 +67,43 @@ void Engine::step(float dt, EngineState& engine) {
       pairBatch.dynamicPairs.size() +
       pairBatch.terrainPairs.size()
    );
-
    narrowphaseManager.narrowPhase(
-      pairBatch, 
-      contactBatch, 
-      broadphaseManager.getSweepFrame(), 
+      pairBatch,
+      contactBatch,
+      broadphaseManager.getSweepFrame(),
       dt
    );
-
-   contactsThisFrame +=
-      static_cast<uint32_t>(contactBatch.contacts.size());
-
-   speculativeContactsThisFrame +=
-      static_cast<uint32_t>(contactBatch.speculativeContacts.size());
-
-   frameTimers->submit(
-      "Narrowphase",
-      frameTimers->get("Narrowphase") + glfwGetTime() * 1000.0 - start
-   );
+   contactsThisFrame += static_cast<uint32_t>(contactBatch.contacts.size());
+   speculativeContactsThisFrame += static_cast<uint32_t>(contactBatch.speculativeContacts.size());
+   frameTimers->submitElapsed("Physics/Narrowphase", start);
 
    // Contact sort & sleep processing 
-   start = glfwGetTime() * 1000.0;
+   start = FrameTimers::now();
    contactBatch.sortByMinY();
    sleepManager.processContactWakeUps(contactBatch);
-   frameTimers->submit(
-      "Contact collection",
-      frameTimers->get("Contact collection") + glfwGetTime() * 1000.0 - start
-   );
+   frameTimers->submitElapsed("Physics/Contact processing", start);
 
    // Solver
-   start = glfwGetTime() * 1000.0;
+   start = FrameTimers::now();
    pgsSolver.solve(contactBatch, pgsIterations, dt);
-   frameTimers->submit(
-      "Collision resolution",
-      frameTimers->get("Collision resolution") + glfwGetTime() * 1000.0 - start
-   );
-
-   // Debug pause before position integration
-   if (engine.isPaused()) {
-      start = glfwGetTime() * 1000.0;
-
-      broadphaseManager.updateBVHs();
-
-      frameTimers->submit(
-         "BVH update",
-         frameTimers->get("BVH update") + glfwGetTime() * 1000.0 - start
-      );
-
-      debugPhase = physics::debug::StepPhase::PausedBeforePositionIntegration;
-      savedPhysicsSurpassedTime = glfwGetTime() * 1000.0 - physicsStart;
-
-      return;
-   }
+   frameTimers->submitElapsed("Physics/Collision resolution", start);
 
    // Position integration
+   start = FrameTimers::now();
    integratePositionsAndColliders(awake, dt);
+   frameTimers->submitElapsed("Physics/Position integration", start);
 
    // BVH update
-   start = glfwGetTime() * 1000.0;
+   start = FrameTimers::now();
    broadphaseManager.updateBVHs();
-   frameTimers->submit(
-      "BVH update",
-      frameTimers->get("BVH update") + glfwGetTime() * 1000.0 - start
-   );
+   frameTimers->submitElapsed("Physics/BVH update", start);
 
    // Step finalization
+   start = FrameTimers::now();
    endPhysicsStep(dt);
+   frameTimers->submitElapsed("Physics/Post step", start);
 
-   frameTimers->submit(
-      "Physics",
-      frameTimers->get("Physics") + glfwGetTime() * 1000.0 - physicsStart
-   );
+   frameTimers->submitElapsed("Physics", physicsStart);
 }
 
 //==============================
@@ -188,8 +120,6 @@ void Engine::processPendingCommands() {
 }
 
 void Engine::beginPhysicsStep(float outerDt) {
-   double start = glfwGetTime() * 1000.0;
-
    dt = outerDt;
    processPendingCommands();
 
@@ -211,26 +141,15 @@ void Engine::beginPhysicsStep(float outerDt) {
       }
    }
 
-   frameTimers->submit(
-      "Pre step",
-      frameTimers->get("Pre step") + glfwGetTime() * 1000.0 - start
-   );
 }
 
 //==============================
 // Step finalization
 //==============================
 void Engine::endPhysicsStep(float outerDt) {
-   double start = glfwGetTime() * 1000.0;
-
    sleepManager.applySleepDamping(broadphaseManager.getAwakeList(), dt);
    sleepManager.processSleepCandidates(broadphaseManager.getAwakeList(), dt);
    updateContactCache();
-
-   frameTimers->submit(
-      "Post step",
-      frameTimers->get("Post step") + glfwGetTime() * 1000.0 - start
-   );
 }
 
 }

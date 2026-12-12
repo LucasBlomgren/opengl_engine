@@ -37,5 +37,36 @@ inline glm::vec3 getColliderSize(Collider& col) {
    return size;
 }
 
+inline void updateBodyColliders(
+   RigidBody& body,
+   PhysicsStorage& storage)
+{
+   if (body.colliderRef.isNone())
+      return;
+
+   Compound* compound = nullptr;
+
+   if (body.colliderRef.isCompound()) {
+      compound = &storage.getCompound(body.colliderRef.compound);
+      compound->resetAABB();
+   }
+
+   forEachBodyCollider(
+      storage,
+      body.colliderRef,
+      [&](ColliderHandle colliderH) {
+         Collider& collider = storage.getCollider(colliderH);
+
+         if (!collider.enabled)
+            return;
+
+         collider.update(body.pose, storage);
+
+         if (compound)
+            compound->includeAABB(collider.getAABB());
+      }
+   );
+}
+
 
 }

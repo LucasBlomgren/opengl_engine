@@ -100,6 +100,7 @@ MeshHandle Engine::uploadMesh(
    }
 
    MeshShape mesh(
+      desc.space,
       desc.vertices,
       faces,
       desc.faceIndices
@@ -173,6 +174,7 @@ HullGeometryHandle Engine::uploadConvexHull(
    }
 
    HullGeometry geometry(
+      desc.space,
       desc.vertices,
       faces,
       desc.faceIndices
@@ -223,6 +225,7 @@ ColliderHandle Engine::createCollider(
    Collider collider;
    collider.bodyHandle = bodyHandle;
    collider.localPose = desc.localPose;
+   collider.localScale = desc.localScale;
    collider.enabled = desc.enabled;
    collider.isTrigger = desc.isTrigger;
    collider.userTag = desc.userTag;
@@ -246,7 +249,6 @@ ColliderHandle Engine::createCollider(
       }
       else if constexpr (std::is_same_v<ShapeDescType, HullGeometryHandle>) {
          collider.type = ShapeType::HULL;
-         const HullGeometry& geometry = physicsStorage.getHull(shapeDesc);
          collider.shape = Hull(shapeDesc);
       }
       else {
@@ -257,13 +259,6 @@ ColliderHandle Engine::createCollider(
    if (!validShape) {
       physicsStorage.releaseColliderReservation(colliderHandle);
       return {};
-   }
-
-   collider.updateWorldPose(body->pose);
-   collider.updateShape();
-
-   if (collider.type == ShapeType::BOX || collider.type == ShapeType::SPHERE) {
-      collider.rebuildAABB();
    }
 
    commandBuffer.recordColliderCreate(

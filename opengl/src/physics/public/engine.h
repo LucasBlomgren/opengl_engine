@@ -146,7 +146,6 @@ public:
    //======================================
    // Simulation
    //======================================
-   void prepareStepLoop();
    void step(float deltaTime, EngineState& engine);
 
    int getPgsIterations() const;
@@ -174,7 +173,6 @@ public:
    //======================================
    void renderDebugImmediate();
    debug::Data getDebugData() const;
-   debug::StepPhase getDebugPhase() const;
    debug::Bvh getDebugBvh(debug::BvhType type) const;
    debug::Bvh getTerrainDebugBvh() const;
    std::vector<debug::Contact> getDebugContacts() const;
@@ -193,8 +191,6 @@ private:
    void stepDiscrete(float deltaTime);
    void endPhysicsStep(float outerDt);
 
-   void updateColliders(internal::RigidBody& body);
-
    void integrateForcesAndVelocities(
       const std::vector<BodyHandle>& bodies,
       float dt
@@ -211,8 +207,6 @@ private:
    // Runtime data
    //======================================
    float dt = 0.0f;
-   float savedPhysicsSurpassedTime = 0.0f;
-   debug::StepPhase debugPhase = debug::StepPhase::Ready;
    FrameTimers* frameTimers = nullptr;
 
    uint32_t contactsThisFrame = 0;

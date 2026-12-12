@@ -33,13 +33,15 @@ template bool PhysicsStorage::isAlive<SleepStateTag>(
 // Clear active bodies
 //===========================================
 void PhysicsStorage::clear() {
+   colliderId = 0;
+   rigidBodyId = 0;
+
    colliders.clear();
    bodies.clear();
    motionStates.clear();
    sleepStates.clear();
-   colliderId = 0;
-   rigidBodyId = 0;
-
+   compounds.clear();
+   
    clearSharedResources();
 }
 

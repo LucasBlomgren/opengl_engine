@@ -36,6 +36,11 @@ struct SphereGeometry {
    float radius = 0.5f;
 };
 
+enum class GeometrySpace : uint8_t {
+   Local,
+   World
+};
+
 struct AABB {
    glm::vec3 min{ 0.0f };
    glm::vec3 max{ 0.0f };

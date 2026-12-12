@@ -12,14 +12,19 @@ class TextureManager;
 class FrameTimers;
 struct GpuTimers;
 
-namespace Editor
+namespace Editor 
 {
 class PerformancePanel : public Editor::IPanel {
 public:
-   virtual const char* GetName() const override { return "Performance"; }
+   virtual const char* GetName() const override {
+      return "Performance";
+   }
+
    virtual void OnImGuiRender(const PanelContext& ctx) override;
 
 private:
-   float uiTimer = 0.0f;
+   void drawPerformance(const PanelContext& ctx);
+   void drawPhysicsStats(const PanelContext& ctx);
 };
+
 }

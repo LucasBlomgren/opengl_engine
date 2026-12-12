@@ -67,66 +67,8 @@ void Engine::integratePositionsAndColliders(
       body.integratePose(dt);
       body.updateInertiaWorld();
 
-      updateColliders(body);
+      updateBodyColliders(body, physicsStorage);
    }
-}
-
-//==============================================================
-// Update Collider Poses and Body Bounding Radius
-//==============================================================
-void Engine::updateColliders(RigidBody& body)
-{
-   Compound* compound = nullptr;
-
-   if (body.colliderRef.isCompound()) {
-      compound = &physicsStorage.getCompound(body.colliderRef.compound);
-   }
-
-   bool hasBounds = false;
-
-   forEachBodyCollider(
-      physicsStorage,
-      body.colliderRef,
-      [&](ColliderHandle colliderH) {
-         Collider& collider = physicsStorage.getCollider(colliderH);
-
-         if (!collider.enabled)
-            return;
-
-         collider.updateWorldPose(body.pose);
-         collider.updateShape();
-
-         // Update collider AABB
-         if (const auto* meshH = std::get_if<MeshHandle>(&collider.shape)) {
-            const MeshShape& mesh = physicsStorage.getMesh(*meshH);
-            collider.transformLocalAABB(mesh.rootAABB);
-         }
-         else if (const auto* hull = std::get_if<Hull>(&collider.shape)) {
-            const HullGeometry& geometry = physicsStorage.getHull(hull->geometry);
-            collider.transformLocalAABB(geometry.localAABB);
-         }
-         else {
-            collider.rebuildAABB();
-         }
-
-         // Compound AABB bounds
-         if (compound) {
-            const internal::AABB& aabb = collider.getAABB();
-
-            if (!hasBounds) {
-               compound->aabb = aabb;
-               hasBounds = true;
-            }
-            else {
-               compound->aabb.min =
-                  glm::min(compound->aabb.min, aabb.min);
-
-               compound->aabb.max =
-                  glm::max(compound->aabb.max, aabb.max);
-            }
-         }
-      }
-   );
 }
 
 }
